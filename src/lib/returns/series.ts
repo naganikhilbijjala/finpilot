@@ -93,21 +93,20 @@ const splitMultiplier = (history: PriceHistory | undefined, onDate: string) =>
     .reduce((m, s) => m * s.factor, 1);
 
 /**
- * Rebuilds an account's daily value from its activities and price history.
- * Cash is the running sum of cash-affecting activities; sweep-fund trades are
- * internal (cash <-> money market) so they are ignored, while the interest they
- * pay is kept. Recorded units are converted to today's share basis using split
+ * Turns activities into dated cash and unit changes, oldest first. Cash is the
+ * running sum of cash-affecting activities; sweep-fund trades are internal
+ * (cash <-> money market) so they are ignored, while the interest they pay is
+ * kept. Recorded units are converted to today's share basis using split
  * events, since brokers record older buys in pre-split units.
  */
-export function buildAccountSeries(
-  input: SeriesInput,
-  dates: string[],
+export function buildEvents(
+  activities: ActivityView[],
   histories: Map<string, PriceHistory>
-): AccountSeries {
+): { events: Event[]; unhandled: Set<string> } {
   const events: Event[] = [];
   const unhandled = new Set<string>();
 
-  for (const act of input.activities) {
+  for (const act of activities) {
     if (act.amount === null && act.units === null) continue;
     const date = act.date.slice(0, 10);
     const amount = act.amount ?? 0;
@@ -147,6 +146,35 @@ export function buildAccountSeries(
     }
   }
   events.sort((a, b) => a.date.localeCompare(b.date));
+  return { events, unhandled };
+}
+
+/**
+ * What an account held at the end of `date`: units per ticker (today's share
+ * basis) and cash. Used to price "the portfolio you had then, left alone".
+ */
+export function holdingsOn(
+  activities: ActivityView[],
+  date: string,
+  histories: Map<string, PriceHistory>
+): { units: Map<string, number>; cash: number } {
+  const units = new Map<string, number>();
+  let cash = 0;
+  for (const ev of buildEvents(activities, histories).events) {
+    if (ev.date > date) break;
+    cash += ev.cash;
+    if (ev.ticker) units.set(ev.ticker, (units.get(ev.ticker) ?? 0) + (ev.units ?? 0));
+  }
+  return { units, cash };
+}
+
+/** Rebuilds an account's daily value from its activities and price history (see buildEvents). */
+export function buildAccountSeries(
+  input: SeriesInput,
+  dates: string[],
+  histories: Map<string, PriceHistory>
+): AccountSeries {
+  const { events, unhandled } = buildEvents(input.activities, histories);
 
   const tickers = [...new Set(events.flatMap((e) => (e.ticker ? [e.ticker] : [])))];
   const prices = new Map<string, number[]>();

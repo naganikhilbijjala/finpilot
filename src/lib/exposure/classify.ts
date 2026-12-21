@@ -41,6 +41,9 @@ const NON_STOCK: Record<Exclude<ExposureRow["kind"], "company">, string> = {
   fund: "Funds not split",
 };
 
+/** Sector-list entries that hold no stocks (cash, bonds...), so they aren't sector bets. */
+export const NON_STOCK_SECTORS: ReadonlySet<string> = new Set(Object.values(NON_STOCK));
+
 /** How many companies without an S&P sector get an SEC lookup; the long tail stays unclassified. */
 export const MAX_PROFILE_LOOKUPS = 40;
 

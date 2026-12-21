@@ -2,6 +2,8 @@ import "server-only";
 import { fetchPriceHistories } from "@/lib/market/history";
 import { isCashLikeTicker } from "@/lib/snaptrade/aggregate";
 import type { SnapshotFailure } from "@/lib/snaptrade/types";
+import type { PriceHistory } from "@/lib/market/parse";
+import type { AccountInput } from "./compute";
 import { loadInputs } from "./load";
 import { buildAccountSeries, combineSeries, forwardFill, type AccountSeries } from "./series";
 
@@ -46,22 +48,23 @@ const toPerf = (s: AccountSeries): PerfAccount => ({
   missingPrices: s.checks.missingPrices,
 });
 
-/**
- * Rebuilds each account's daily value from its transactions and market prices,
- * and aligns benchmark total-return indexes to the same calendar.
- */
-export async function loadPerformance(
-  include?: (accountId: string) => boolean,
-  totalName = "All accounts"
-): Promise<PerformanceData> {
+export interface LoadedHistory {
+  dates: string[];
+  inputs: AccountInput[];
+  /** Prices for every ticker traded, plus the benchmarks. */
+  histories: Map<string, PriceHistory>;
+  series: AccountSeries[];
+  failures: SnapshotFailure[];
+}
+
+/** Transactions, prices and rebuilt daily values for the chosen accounts. */
+export async function loadHistory(include?: (accountId: string) => boolean): Promise<LoadedHistory> {
   const { inputs, failures } = await loadInputs(include);
 
   const from = inputs
     .flatMap((i) => i.activities.map((a) => a.date.slice(0, 10)))
     .sort()[0];
-  if (!from) {
-    return { dates: [], accounts: [], benchmarks: [], failures, asOf: new Date().toISOString() };
-  }
+  if (!from) return { dates: [], inputs, histories: new Map(), series: [], failures };
 
   const tickers = inputs.flatMap((i) =>
     i.activities.flatMap((a) =>
@@ -77,27 +80,33 @@ export async function loadPerformance(
   if (!spy) throw new Error("Benchmark price history is unavailable right now");
   const dates = spy.points.map((p) => p.date).filter((d) => d >= from);
 
-  const series = inputs.map((i) => {
-    const account = inputs.find((x) => x.id === i.id)!;
-    return buildAccountSeries(
-      { id: i.id, name: i.name, activities: i.activities, actualValue: account.totalValue },
-      dates,
-      histories
-    );
-  });
+  const series = inputs.map((i) =>
+    buildAccountSeries({ id: i.id, name: i.name, activities: i.activities, actualValue: i.totalValue }, dates, histories)
+  );
+  return { dates, inputs, histories, series, failures };
+}
+
+/** A benchmark's total-return index (dividends reinvested), aligned to `dates`. */
+export function benchmarkIndex(dates: string[], history: PriceHistory): number[] {
+  return forwardFill(dates, history.points.map((p) => ({ date: p.date, value: p.adjclose }))).map((x) => round(x, 4));
+}
+
+/**
+ * Rebuilds each account's daily value from its transactions and market prices,
+ * and aligns benchmark total-return indexes to the same calendar.
+ */
+export async function loadPerformance(
+  include?: (accountId: string) => boolean,
+  totalName = "All accounts"
+): Promise<PerformanceData> {
+  const { dates, histories, series, failures } = await loadHistory(include);
+  if (dates.length === 0) {
+    return { dates: [], accounts: [], benchmarks: [], failures, asOf: new Date().toISOString() };
+  }
 
   const benchmarks = BENCHMARKS.flatMap((b) => {
     const h = histories.get(b.key);
-    if (!h) return [];
-    return [
-      {
-        key: b.key,
-        label: b.label,
-        b: forwardFill(dates, h.points.map((p) => ({ date: p.date, value: p.adjclose }))).map((x) =>
-          round(x, 4)
-        ),
-      },
-    ];
+    return h ? [{ key: b.key, label: b.label, b: benchmarkIndex(dates, h) }] : [];
   });
 
   const all = combineSeries("all", totalName, series);

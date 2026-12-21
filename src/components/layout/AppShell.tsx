@@ -9,6 +9,7 @@ import {
   LogoutIcon,
   PercentIcon,
   PlusIcon,
+  ShieldIcon,
   SparkIcon,
   TrophyIcon,
   UploadIcon,
@@ -34,6 +35,7 @@ function buildSections(brokerage: boolean): NavSection[] {
       title: "Brokerage",
       items: [
         { href: "/overview", label: "Overview", icon: <WalletIcon /> },
+        { href: "/checkup", label: "Checkup", icon: <ShieldIcon /> },
         { href: "/exposure", label: "Stock exposure", icon: <LayersIcon /> },
         { href: "/filings", label: "Company filings", icon: <DocumentIcon /> },
         { href: "/performance", label: "Performance", icon: <ChartIcon /> },
