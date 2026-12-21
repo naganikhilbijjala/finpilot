@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
 import { consensus, edge } from "@/lib/investors/consensus";
 import type { Manager } from "@/lib/investors/managers";
+import type { WindowStat } from "@/lib/investors/clone";
 import type { ManagerReport } from "@/lib/investors/report";
+import type { MyStanding } from "@/lib/investors/standing";
 import { EdgeBadge } from "./EdgeBadge";
-import { pct, quarterLabel, shortDate } from "./format";
+import { pct, quarterLabel, shortDate, signedPct } from "./format";
 
 type Status =
   | { state: "loading" }
@@ -57,14 +59,93 @@ async function fetchReport(cik: number, onWait: (until: number) => void): Promis
   }
 }
 
-function Returns({ report, years }: { report: ManagerReport | undefined; years: number }) {
-  const w = report?.clone?.windows.find((x) => x.years === years);
-  if (!w) return <span className="text-xs text-gray-400">{report ? "n/a" : ""}</span>;
+type Me =
+  | { state: "loading" }
+  | { state: "ok"; standing: MyStanding }
+  /** Not the owner, no brokerage, or not enough history: the row isn't shown. */
+  | { state: "none" }
+  | { state: "error"; message: string };
+
+const myEdge = (standing: MyStanding | undefined, years: number) => {
+  const w = standing?.windows.find((x) => x.years === years);
+  return w ? w.cloneAnnual - w.benchAnnual : null;
+};
+
+function Returns({ windows, years, ready }: { windows: WindowStat[] | undefined; years: number; ready: boolean }) {
+  const w = windows?.find((x) => x.years === years);
+  if (!w) return <span className="text-xs text-gray-400">{ready ? "n/a" : ""}</span>;
   return (
     <div className="space-y-1">
       <div className="num font-semibold text-gray-900">{pct(w.cloneAnnual)}/yr</div>
-      <EdgeBadge value={edge(report, years)} />
+      <EdgeBadge value={w.cloneAnnual - w.benchAnnual} />
     </div>
+  );
+}
+
+/** You, measured like the managers: your investment accounts' time-weighted return vs the S&P 500. */
+function MyRow({
+  me,
+  holdings,
+  rank,
+}: {
+  me: Me;
+  holdings: [string, number][];
+  rank: { at: number; of: number; years: number } | null;
+}) {
+  const standing = me.state === "ok" ? me.standing : undefined;
+  const since = standing?.since;
+  return (
+    <tr className="border-t border-primary-100 bg-primary-50/60 align-top">
+      <td className="py-3 pr-3">
+        <Link href="/performance" className="font-semibold text-primary-800 hover:text-primary-900">
+          You
+        </Link>
+        <div className="text-xs text-gray-600">
+          Your investment accounts · actual returns
+          {rank && (
+            <>
+              {" "}
+              · <span className="font-medium text-primary-800">#{rank.at} of {rank.of}</span> over {rank.years}{" "}
+              {rank.years === 1 ? "year" : "years"}
+            </>
+          )}
+        </div>
+      </td>
+      {me.state === "loading" ? (
+        <td colSpan={6} className="px-3 py-3">
+          <div className="h-8 animate-pulse rounded-lg bg-primary-100/60" />
+        </td>
+      ) : me.state === "error" ? (
+        <td colSpan={6} className="px-3 py-3 text-xs text-rose-700">
+          Couldn&apos;t load your returns: {me.message}
+        </td>
+      ) : (
+        <>
+          {[1, 3, 5, 10].map((years) => (
+            <td key={years} className="px-3 py-3">
+              <Returns windows={standing?.windows} years={years} ready />
+            </td>
+          ))}
+          <td className="num px-3 py-3 text-xs text-gray-600">
+            {holdings.map(([ticker, p]) => (
+              <span key={ticker} className="mr-2 inline-block whitespace-nowrap">
+                <span className="font-semibold text-gray-900">{ticker}</span> {p.toFixed(0)}%
+              </span>
+            ))}
+          </td>
+          <td className="whitespace-nowrap py-3 pl-3 text-xs text-gray-600">
+            {since && (
+              <>
+                <div className="font-medium text-gray-900">Since {shortDate(since.from)}</div>
+                {since.annual !== null && since.benchAnnual !== null
+                  ? `${pct(since.annual)}/yr, S&P ${pct(since.benchAnnual)}/yr`
+                  : `${signedPct(since.total)}, S&P ${signedPct(since.bench)}`}
+              </>
+            )}
+          </td>
+        </>
+      )}
+    </tr>
   );
 }
 
@@ -94,6 +175,24 @@ export function InvestorsBoard({
   const [hideOwned, setHideOwned] = useState(false);
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [me, setMe] = useState<Me>({ state: "loading" });
+
+  // Your own row: rebuilt from your brokerage history, so it loads separately.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/investors/me")
+      .then(async (res) => {
+        const body = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (res.ok) setMe({ state: "ok", standing: body as MyStanding });
+        else if (res.status === 401 || res.status === 403 || res.status === 404) setMe({ state: "none" });
+        else setMe({ state: "error", message: body?.message ?? `HTTP ${res.status}` });
+      })
+      .catch(() => !cancelled && setMe({ state: "error", message: "Couldn't load your returns" }));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +253,26 @@ export function InvestorsBoard({
     return [...managers].sort((a, b) => key(b) - key(a));
   }, [managers, status, sort]);
 
+  // Where your row sits in the current order (first when sorting by name or still loading).
+  const standing = me.state === "ok" ? me.standing : undefined;
+  const sortYears = sort === "name" ? null : Number(sort);
+  const mine = sortYears === null ? null : myEdge(standing, sortYears);
+  const myIndex =
+    mine === null
+      ? 0
+      : sorted.filter((m) => {
+          const s = status[m.cik];
+          return (edge(s?.state === "ok" ? s.report : undefined, sortYears as number) ?? -Infinity) > mine;
+        }).length;
+  const ranked = sorted.filter((m) => {
+    const s = status[m.cik];
+    return sortYears !== null && edge(s?.state === "ok" ? s.report : undefined, sortYears) !== null;
+  }).length;
+  const myRank = mine === null ? null : { at: myIndex + 1, of: ranked + 1, years: sortYears as number };
+  const myHoldings = Object.entries(owned)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+
   const ahead = managers.filter((m) => (edge(reportOf(m.cik), 5) ?? -1) > 0);
   const rows = useMemo(() => {
     const pool = (onlyAhead ? ahead : managers)
@@ -175,7 +294,7 @@ export function InvestorsBoard({
       <Card
         flush
         title="How their portfolios would have done"
-        subtitle="Copying each manager's 13F on the day it was published, held until the next one, with dividends. The badge is the gap to the S&P 500 (SPY) over the same period."
+        subtitle="Copying each manager's 13F on the day it was published, held until the next one, with dividends. The badge is the gap to the S&P 500 (SPY) over the same period. Your row is your investment accounts' actual time-weighted return, so deposits and withdrawals don't count."
         action={
           <select
             value={sort}
@@ -219,66 +338,74 @@ export function InvestorsBoard({
               </tr>
             </thead>
             <tbody>
-              {sorted.map((m) => {
+              {sorted.map((m, i) => {
                 const s = status[m.cik];
                 const report = s?.state === "ok" ? s.report : undefined;
                 return (
-                  <tr key={m.cik} className="border-t border-gray-100 align-top transition-colors hover:bg-gray-50/70">
-                    <td className="py-3 pr-3">
-                      <Link href={`/investors/${m.cik}`} className="font-semibold text-gray-900 hover:text-primary-700">
-                        {m.name}
-                      </Link>
-                      <div className="text-xs text-gray-500">
-                        {m.person} · {m.style}
-                      </div>
-                    </td>
-                    {s?.state === "loading" ? (
-                      <td colSpan={6} className="px-3 py-3">
-                        <div className="h-8 animate-pulse rounded-lg bg-gray-100" />
-                      </td>
-                    ) : s?.state === "waiting" ? (
-                      <td colSpan={6} className="px-3 py-3 text-xs text-amber-800">
-                        SEC rate limit reached; retrying at{" "}
-                        {new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                      </td>
-                    ) : s?.state === "error" ? (
-                      <td colSpan={6} className="px-3 py-3 text-xs text-rose-700">
-                        Couldn&apos;t load: {s.message}
-                      </td>
-                    ) : (
-                      <>
-                        <td className="px-3 py-3">
-                          <Returns report={report} years={1} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <Returns report={report} years={3} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <Returns report={report} years={5} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <Returns report={report} years={10} />
-                        </td>
-                        <td className="num px-3 py-3 text-xs text-gray-600">
-                          {report?.holdings.slice(0, 4).map((h) => (
-                            <span key={h.cusip} className="mr-2 inline-block whitespace-nowrap">
-                              <span className="font-semibold text-gray-900">{h.ticker ?? h.name}</span> {h.pct.toFixed(0)}%
-                            </span>
-                          ))}
-                        </td>
-                        <td className="whitespace-nowrap py-3 pl-3 text-xs text-gray-600">
-                          {report && (
-                            <>
-                              <div className="font-medium text-gray-900">{quarterLabel(report.reportDate)}</div>
-                              filed {shortDate(report.filedAt)}
-                            </>
-                          )}
-                        </td>
-                      </>
+                  <Fragment key={m.cik}>
+                    {i === myIndex && me.state !== "none" && (
+                      <MyRow me={me} holdings={myHoldings} rank={myRank} />
                     )}
-                  </tr>
+                    <tr className="border-t border-gray-100 align-top transition-colors hover:bg-gray-50/70">
+                      <td className="py-3 pr-3">
+                        <Link href={`/investors/${m.cik}`} className="font-semibold text-gray-900 hover:text-primary-700">
+                          {m.name}
+                        </Link>
+                        <div className="text-xs text-gray-500">
+                          {m.person} · {m.style}
+                        </div>
+                      </td>
+                      {s?.state === "loading" ? (
+                        <td colSpan={6} className="px-3 py-3">
+                          <div className="h-8 animate-pulse rounded-lg bg-gray-100" />
+                        </td>
+                      ) : s?.state === "waiting" ? (
+                        <td colSpan={6} className="px-3 py-3 text-xs text-amber-800">
+                          SEC rate limit reached; retrying at{" "}
+                          {new Date(s.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                        </td>
+                      ) : s?.state === "error" ? (
+                        <td colSpan={6} className="px-3 py-3 text-xs text-rose-700">
+                          Couldn&apos;t load: {s.message}
+                        </td>
+                      ) : (
+                        <>
+                          <td className="px-3 py-3">
+                            <Returns windows={report?.clone?.windows} years={1} ready={Boolean(report)} />
+                          </td>
+                          <td className="px-3 py-3">
+                            <Returns windows={report?.clone?.windows} years={3} ready={Boolean(report)} />
+                          </td>
+                          <td className="px-3 py-3">
+                            <Returns windows={report?.clone?.windows} years={5} ready={Boolean(report)} />
+                          </td>
+                          <td className="px-3 py-3">
+                            <Returns windows={report?.clone?.windows} years={10} ready={Boolean(report)} />
+                          </td>
+                          <td className="num px-3 py-3 text-xs text-gray-600">
+                            {report?.holdings.slice(0, 4).map((h) => (
+                              <span key={h.cusip} className="mr-2 inline-block whitespace-nowrap">
+                                <span className="font-semibold text-gray-900">{h.ticker ?? h.name}</span> {h.pct.toFixed(0)}%
+                              </span>
+                            ))}
+                          </td>
+                          <td className="whitespace-nowrap py-3 pl-3 text-xs text-gray-600">
+                            {report && (
+                              <>
+                                <div className="font-medium text-gray-900">{quarterLabel(report.reportDate)}</div>
+                                filed {shortDate(report.filedAt)}
+                              </>
+                            )}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  </Fragment>
                 );
               })}
+              {myIndex >= sorted.length && me.state !== "none" && (
+                <MyRow me={me} holdings={myHoldings} rank={myRank} />
+              )}
             </tbody>
           </table>
         </div>
