@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { useRouter } from "next/navigation";
 import type { PortfolioTransaction } from "@/lib/types";
 import { EditTransactionModal } from "./EditTransactionModal";
@@ -34,10 +35,18 @@ export function HoldingDetails({ transactions, currentPrice }: HoldingDetailsPro
     });
   };
 
-  // Sort transactions by date (most recent first)
-  const sortedTransactions = [...transactions].sort(
+  // Most recent first unless a column is clicked.
+  const byDate = [...transactions].sort(
     (a, b) => new Date(b.purchased_at).getTime() - new Date(a.purchased_at).getTime()
   );
+  const { sorted, sort, toggle } = useSort(byDate, {
+    date: (t) => new Date(t.purchased_at).getTime(),
+    quantity: (t) => t.quantity,
+    price: (t) => t.price,
+    cost: (t) => t.quantity * t.price,
+    value: (t) => t.quantity * currentPrice,
+    gain: (t) => t.quantity * (currentPrice - t.price),
+  });
 
   return (
     <div className="bg-gray-50 px-6 py-4">
@@ -49,31 +58,19 @@ export function HoldingDetails({ transactions, currentPrice }: HoldingDetailsPro
         <table className="min-w-full divide-y divide-gray-200 bg-white rounded-lg shadow-sm">
           <thead className="bg-gray-100">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Purchase Date
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Quantity
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Purchase Price
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Total Cost
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Current Value
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Gain/Loss
-              </th>
+              <SortableTh label="Purchase Date" sortKey="date" sort={sort} onSort={toggle} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              <SortableTh label="Quantity" sortKey="quantity" sort={sort} onSort={toggle} className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              <SortableTh label="Purchase Price" sortKey="price" sort={sort} onSort={toggle} className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              <SortableTh label="Total Cost" sortKey="cost" sort={sort} onSort={toggle} className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              <SortableTh label="Current Value" sortKey="value" sort={sort} onSort={toggle} className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+              <SortableTh label="Gain/Loss" sortKey="gain" sort={sort} onSort={toggle} className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
-            {sortedTransactions.map((transaction) => {
+            {sorted.map((transaction) => {
               const totalCost = transaction.quantity * transaction.price;
               const currentValue = transaction.quantity * currentPrice;
               const gainLoss = currentValue - totalCost;

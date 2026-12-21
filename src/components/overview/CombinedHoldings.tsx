@@ -1,5 +1,8 @@
+"use client";
+
 import { TickerLink } from "@/components/screener/TickerLink";
 import { categoryColor } from "@/components/charts/theme";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 import type { Overview } from "@/lib/snaptrade/aggregate";
 
@@ -14,11 +17,17 @@ export function CombinedHoldings({
   /** Show only the largest N holdings. */
   limit?: number;
 }) {
+  const shown = (limit ? o.holdings.slice(0, limit) : o.holdings).map((h, rank) => ({ h, rank }));
+  const { sorted: rows, sort, toggle } = useSort(shown, {
+    holding: (r) => r.h.ticker,
+    value: (r) => r.h.marketValue,
+    share: (r) => r.h.shareOfInvested,
+    unrealized: (r) => r.h.unrealizedPnl,
+  });
   if (o.holdings.length === 0) {
     return <p className="text-sm text-gray-500">No holdings found.</p>;
   }
   const { top1, top5Pct } = o.concentration;
-  const rows = limit ? o.holdings.slice(0, limit) : o.holdings;
 
   return (
     <div className="space-y-4 text-gray-900">
@@ -37,20 +46,20 @@ export function CombinedHoldings({
         <table className="min-w-full text-sm">
           <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
             <tr>
-              <th className="py-2 pr-3">Holding</th>
-              <th className="px-3 py-2 text-right">Value</th>
-              <th className="w-44 px-3 py-2">Share</th>
-              <th className="py-2 pl-3 text-right">Unrealized</th>
+              <SortableTh label="Holding" sortKey="holding" firstDir="asc" sort={sort} onSort={toggle} className="py-2 pr-3" />
+              <SortableTh label="Value" sortKey="value" sort={sort} onSort={toggle} className="px-3 py-2 text-right" />
+              <SortableTh label="Share" sortKey="share" sort={sort} onSort={toggle} className="w-44 px-3 py-2" />
+              <SortableTh label="Unrealized" sortKey="unrealized" sort={sort} onSort={toggle} className="py-2 pl-3 text-right" />
             </tr>
           </thead>
           <tbody>
-            {rows.map((h, i) => (
+            {rows.map(({ h, rank }) => (
               <tr key={h.ticker} className="border-t border-gray-100 align-middle transition-colors hover:bg-gray-50/70">
                 <td className="py-3 pr-3">
                   <div className="flex items-center gap-3">
                     <span
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white"
-                      style={{ background: categoryColor(i) }}
+                      style={{ background: categoryColor(rank) }}
                     >
                       {h.ticker.slice(0, 4)}
                     </span>

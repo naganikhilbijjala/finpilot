@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { formatXIRR } from "@/lib/utils/xirr";
 import { formatCAGR } from "@/lib/utils/cagr";
 import type { PortfolioHolding } from "@/lib/types";
@@ -13,6 +14,16 @@ interface HoldingsTableProps {
 
 export function HoldingsTable({ holdings }: HoldingsTableProps) {
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
+  const { sorted, sort, toggle } = useSort(holdings, {
+    ticker: (h) => h.ticker,
+    quantity: (h) => h.totalQuantity,
+    avg: (h) => h.averagePrice,
+    price: (h) => h.currentPrice,
+    invested: (h) => h.totalInvested,
+    value: (h) => h.currentValue,
+    gain: (h) => h.absoluteGain,
+    ret: (h) => h.xirr ?? h.cagr,
+  });
 
   const toggleExpanded = (ticker: string) => {
     setExpandedTicker(expandedTicker === ticker ? null : ticker);
@@ -41,34 +52,18 @@ export function HoldingsTable({ holdings }: HoldingsTableProps) {
       <table className="min-w-full divide-y divide-gray-100">
         <thead className="bg-gray-50/70">
           <tr>
-            <th className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Ticker
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Quantity
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Avg Price
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Current Price
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Invested
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Current Value
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Gain/Loss
-            </th>
-            <th className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Return
-            </th>
+            <SortableTh label="Ticker" sortKey="ticker" firstDir="asc" sort={sort} onSort={toggle} className="px-5 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Quantity" sortKey="quantity" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Avg Price" sortKey="avg" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Current Price" sortKey="price" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Invested" sortKey="invested" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Current Value" sortKey="value" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Gain/Loss" sortKey="gain" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
+            <SortableTh label="Return" sortKey="ret" sort={sort} onSort={toggle} className="px-5 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider" />
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-100">
-          {holdings.map((holding) => {
+          {sorted.map((holding) => {
             const isPositive = holding.absoluteGain >= 0;
             const returnMetric = holding.xirr !== null
               ? formatXIRR(holding.xirr)

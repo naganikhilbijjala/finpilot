@@ -5,17 +5,13 @@ import { Notice } from "@/components/ui/Notice";
 import { StatCard } from "@/components/ui/StatCard";
 import { edge } from "@/lib/investors/consensus";
 import type { Manager } from "@/lib/investors/managers";
-import type { Change, ManagerReport } from "@/lib/investors/report";
+import type { ManagerReport } from "@/lib/investors/report";
 import { formatCompactMoney } from "@/lib/utils/format";
 import { CloneChart } from "./CloneChart";
+import { ManagerHoldingsTable } from "./ManagerHoldingsTable";
 import { EdgeBadge } from "./EdgeBadge";
 import { pct, quarterLabel, shortDate, signedPct } from "./format";
 
-const CHANGE: Record<Change, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-primary-50 text-primary-700" },
-  added: { label: "Added", className: "bg-emerald-50 text-emerald-700" },
-  reduced: { label: "Trimmed", className: "bg-amber-50 text-amber-800" },
-};
 
 export function ManagerDetail({
   manager,
@@ -102,60 +98,7 @@ export function ManagerDetail({
           hasOwned ? ` You own ${shared.length} of them.` : ""
         }`}
       >
-        <div className="overflow-x-auto px-5 pb-5 sm:px-6">
-          <table className="min-w-full text-sm">
-            <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-              <tr>
-                <th className="w-8 py-2 pr-2">#</th>
-                <th className="py-2 pr-3">Stock</th>
-                <th className="px-3 py-2 text-right">Weight</th>
-                <th className="px-3 py-2 text-right">Value</th>
-                <th className="px-3 py-2">Last quarter</th>
-                {hasOwned && <th className="py-2 pl-3 text-right">You</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {report.holdings.map((h, i) => (
-                <tr key={h.cusip} className="border-t border-gray-100">
-                  <td className="num py-3 pr-2 text-xs text-gray-400">{i + 1}</td>
-                  <td className="py-3 pr-3">
-                    <div className="font-semibold text-gray-900">{h.ticker ? <TickerLink ticker={h.ticker} /> : h.name}</div>
-                    {h.ticker && <div className="max-w-[16rem] truncate text-xs text-gray-500">{h.name}</div>}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="num text-right font-semibold text-gray-900">{h.pct.toFixed(1)}%</div>
-                    <div className="ml-auto mt-1 h-1.5 w-20 overflow-hidden rounded-full bg-gray-100">
-                      <div
-                        className="h-full rounded-full bg-primary-500"
-                        style={{ width: `${Math.min(100, (h.pct / report.holdings[0].pct) * 100)}%` }}
-                      />
-                    </div>
-                  </td>
-                  <td className="num px-3 py-3 text-right text-gray-700">{formatCompactMoney(h.value)}</td>
-                  <td className="px-3 py-3">
-                    {h.change ? (
-                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${CHANGE[h.change].className}`}>
-                        {CHANGE[h.change].label}
-                        {h.change !== "new" && h.sharesChangePct !== null && ` ${h.sharesChangePct > 0 ? "+" : ""}${h.sharesChangePct.toFixed(0)}%`}
-                      </span>
-                    ) : (
-                      <span className="text-xs text-gray-400">No change</span>
-                    )}
-                  </td>
-                  {hasOwned && (
-                    <td className="num py-3 pl-3 text-right text-xs">
-                      {h.ticker && owned[h.ticker] !== undefined ? (
-                        <span className="text-gray-700">{owned[h.ticker].toFixed(2)}%</span>
-                      ) : (
-                        <span className="text-gray-400">—</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ManagerHoldingsTable holdings={report.holdings} owned={owned} />
       </Card>
 
       {report.soldOut.length > 0 && (

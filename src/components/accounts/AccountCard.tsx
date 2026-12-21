@@ -1,5 +1,8 @@
+"use client";
+
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 import type { AccountSnapshot } from "@/lib/snaptrade/types";
 import {
@@ -13,6 +16,18 @@ const pnlColor = (v: number | null) =>
 
 export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
   const { account, positions } = snapshot;
+  const { sorted, sort, toggle } = useSort(positions, {
+    ticker: (p) => p.ticker,
+    units: (p) => p.units,
+    cost: (p) => p.averageCost,
+    price: (p) => p.price,
+    value: (p) => p.marketValue,
+    share: (p) => accountSharePct(p, snapshot),
+    unrealized: (p) => p.unrealizedPnl,
+  });
+  const th = (label: string, key: string, className: string, firstDir?: "asc" | "desc") => (
+    <SortableTh label={label} sortKey={key} sort={sort} onSort={toggle} className={className} firstDir={firstDir} />
+  );
 
   return (
     <Card
@@ -43,17 +58,17 @@ export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
           <table className="min-w-full text-sm text-gray-900">
             <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="py-3 pr-3">Ticker</th>
-                <th className="py-3 px-3 text-right">Units</th>
-                <th className="py-3 px-3 text-right">Avg cost</th>
-                <th className="py-3 px-3 text-right">Price</th>
-                <th className="py-3 px-3 text-right">Value</th>
-                <th className="py-3 px-3 text-right">% of account</th>
-                <th className="py-3 pl-3 text-right">Unrealized</th>
+                {th("Ticker", "ticker", "py-3 pr-3", "asc")}
+                {th("Units", "units", "py-3 px-3 text-right")}
+                {th("Avg cost", "cost", "py-3 px-3 text-right")}
+                {th("Price", "price", "py-3 px-3 text-right")}
+                {th("Value", "value", "py-3 px-3 text-right")}
+                {th("% of account", "share", "py-3 px-3 text-right")}
+                {th("Unrealized", "unrealized", "py-3 pl-3 text-right")}
               </tr>
             </thead>
             <tbody>
-              {positions.map((p) => {
+              {sorted.map((p) => {
                 const pct = accountSharePct(p, snapshot);
                 const flagged = isConcentrated(p, pct);
                 return (

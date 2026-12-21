@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { Card } from "@/components/ui/Card";
 import { FeeAlternatives } from "./FeeAlternatives";
+import { feePct } from "./feeFormat";
+import { FeeTable } from "./FeeTable";
 import { SUGGEST_FROM_RATIO } from "@/lib/checkup/alternatives";
 import { Notice } from "@/components/ui/Notice";
 import {
@@ -21,15 +23,6 @@ const PENDING = Symbol("pending");
 const FAILED = Symbol("failed");
 
 /** Fees are small numbers: 0.03%, 0.75%. */
-const feePct = (ratio: number) =>
-  ratio >= 0.001 ? `${(ratio * 100).toFixed(2)}%` : `${(ratio * 100).toFixed(4).replace(/(\.\d\d\d*?)0+$/, "$1")}%`;
-
-const LEVEL: Record<FeeLevel, { label: string; className: string }> = {
-  low: { label: "Low", className: "bg-emerald-50 text-emerald-700" },
-  moderate: { label: "Moderate", className: "bg-amber-50 text-amber-800" },
-  high: { label: "High", className: "bg-rose-50 text-rose-700" },
-};
-
 /** What your funds charge each year, and what that compounds to. */
 export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExposure> }) {
   let data;
@@ -107,49 +100,7 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
             </p>
           )}
 
-          {check.rows.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                  <tr>
-                    <th className="py-2 pr-3">Fund</th>
-                    <th className="px-3 py-2 text-right">Value</th>
-                    <th className="px-3 py-2 text-right">Fee</th>
-                    <th className="px-3 py-2 text-right">Per year</th>
-                    <th className="px-3 py-2 text-right">{PROJECTION_YEARS} years</th>
-                    <th className="py-2 pl-3" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {check.rows.map((r) => (
-                    <tr key={r.ticker} className="border-t border-gray-100">
-                      <td className="py-2.5 pr-3 font-semibold text-gray-900">{r.ticker}</td>
-                      <td className="num px-3 py-2.5 text-right text-gray-700">{formatMoney(r.value, currency)}</td>
-                      <td className="num px-3 py-2.5 text-right text-gray-900">
-                        {r.ratio === null ? "Not found" : feePct(r.ratio)}
-                        {r.source === "published" && "*"}
-                      </td>
-                      <td className="num px-3 py-2.5 text-right text-gray-700">
-                        {r.annualCost === null ? "" : formatMoney(r.annualCost, currency)}
-                      </td>
-                      <td className="num px-3 py-2.5 text-right text-gray-700">
-                        {r.cost20 === null ? "" : formatMoney(r.cost20, currency)}
-                      </td>
-                      <td className="py-2.5 pl-3">
-                        {r.level && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${LEVEL[r.level].className}`}
-                          >
-                            {LEVEL[r.level].label}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {check.rows.length > 0 && <FeeTable rows={check.rows} currency={currency} />}
 
           {costly.length > 0 && (
             <Suspense

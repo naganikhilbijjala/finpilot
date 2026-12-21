@@ -3,13 +3,11 @@ import { compoundedCost, PROJECTION_YEARS } from "@/lib/checkup/fees";
 import type { Alternative } from "@/lib/checkup/alternatives";
 import { alternativesFor } from "@/lib/checkup/loadAlternatives";
 import { formatMoney } from "@/lib/utils/format";
+import { feePct } from "./feeFormat";
 
 /** Comparing holdings reads many SEC filings the first time; stop waiting before the request limit. */
 const BUDGET_MS = 25_000;
 const PENDING = Symbol("pending");
-
-const feePct = (ratio: number) =>
-  ratio >= 0.001 ? `${(ratio * 100).toFixed(2)}%` : `${(ratio * 100).toFixed(4).replace(/(\.\d\d\d*?)0+$/, "$1")}%`;
 
 export interface CostlyFund {
   ticker: string;

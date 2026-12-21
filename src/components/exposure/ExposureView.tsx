@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { categoryColor } from "@/components/charts/theme";
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { ChartIcon, LayersIcon, PercentIcon, WalletIcon } from "@/components/ui/Icons";
 import type { Exposure, ExposureRow } from "@/lib/exposure/lookthrough";
@@ -68,8 +69,15 @@ export function ExposureView({
   const filtered = q
     ? rows.filter((r) => r.name.toLowerCase().includes(q) || r.ticker?.toLowerCase().includes(q))
     : rows;
-  const visible = showAll || q ? filtered : filtered.slice(0, PAGE);
   const rank = new Map(rows.map((r, i) => [r.key, i + 1]));
+  const { sorted, sort, toggle } = useSort(filtered, {
+    rank: (r) => rank.get(r.key),
+    company: (r) => label(r),
+    share: (r) => r.pct,
+    value: (r) => r.value,
+    direct: (r) => r.sources.find((x) => x.fund === null)?.value ?? 0,
+  });
+  const visible = showAll || q ? sorted : sorted.slice(0, PAGE);
 
   return (
     <div className="space-y-6">
@@ -137,11 +145,18 @@ export function ExposureView({
           <table className="min-w-full text-sm">
             <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="w-10 py-2 pr-2">#</th>
-                <th className="py-2 pr-3">Company</th>
-                <th className="px-3 py-2 text-right">Share</th>
-                <th className="px-3 py-2 text-right">Value</th>
-                <th className="min-w-[16rem] py-2 pl-3">Where it comes from</th>
+                <SortableTh label="#" sortKey="rank" firstDir="asc" sort={sort} onSort={toggle} className="w-10 py-2 pr-2" />
+                <SortableTh label="Company" sortKey="company" firstDir="asc" sort={sort} onSort={toggle} className="py-2 pr-3" />
+                <SortableTh label="Share" sortKey="share" sort={sort} onSort={toggle} className="px-3 py-2 text-right" />
+                <SortableTh label="Value" sortKey="value" sort={sort} onSort={toggle} className="px-3 py-2 text-right" />
+                <SortableTh
+                  label="Where it comes from"
+                  sortKey="direct"
+                  title="Sort by how much you hold directly"
+                  sort={sort}
+                  onSort={toggle}
+                  className="min-w-[16rem] py-2 pl-3"
+                />
               </tr>
             </thead>
             <tbody>

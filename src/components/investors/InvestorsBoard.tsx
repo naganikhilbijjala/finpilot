@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
+import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { consensus, edge } from "@/lib/investors/consensus";
 import type { Manager } from "@/lib/investors/managers";
 import type { WindowStat } from "@/lib/investors/clone";
@@ -243,6 +244,12 @@ export function InvestorsBoard({
     return s?.state === "ok" && s.refreshing;
   }).length;
 
+  // Column headers drive the same ordering as the dropdown: best vs S&P first, or name A-Z.
+  const headerSort = {
+    sort: { key: sort, dir: sort === "name" ? ("asc" as const) : ("desc" as const) },
+    onSort: (key: string) => setSort(key as SortKey),
+  };
+
   const sorted = useMemo(() => {
     if (sort === "name") return [...managers].sort((a, b) => a.name.localeCompare(b.name));
     const years = Number(sort);
@@ -287,7 +294,15 @@ export function InvestorsBoard({
   const rank = new Map(rows.map((r, i) => [r.ticker, i + 1]));
   const q = query.trim().toLowerCase();
   const matching = q ? rows.filter((r) => r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)) : rows;
-  const visibleRows = q || showAll ? matching : matching.slice(0, CONSENSUS_PAGE);
+  const consensusSort = useSort(matching, {
+    rank: (r) => rank.get(r.ticker),
+    stock: (r) => r.ticker,
+    held: (r) => r.holders.length,
+    weight: (r) => r.avgPct,
+    you: (r) => r.ownedPct,
+  });
+  const consensusTh = { sort: consensusSort.sort, onSort: consensusSort.toggle };
+  const visibleRows = q || showAll ? consensusSort.sorted : consensusSort.sorted.slice(0, CONSENSUS_PAGE);
 
   return (
     <div className="space-y-6">
@@ -328,11 +343,17 @@ export function InvestorsBoard({
           <table className="min-w-full text-sm">
             <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="py-2 pr-3">Manager</th>
-                <th className="px-3 py-2">1 year</th>
-                <th className="px-3 py-2">3 years</th>
-                <th className="px-3 py-2">5 years</th>
-                <th className="px-3 py-2">10 years</th>
+                <SortableTh label="Manager" sortKey="name" firstDir="asc" {...headerSort} className="py-2 pr-3" />
+                {(["1", "3", "5", "10"] as const).map((y) => (
+                  <SortableTh
+                    key={y}
+                    label={y === "1" ? "1 year" : `${y} years`}
+                    sortKey={y}
+                    title="Sort by the gap to the S&P 500, best first"
+                    {...headerSort}
+                    className="px-3 py-2"
+                  />
+                ))}
                 <th className="min-w-[12rem] px-3 py-2">Biggest holdings</th>
                 <th className="py-2 pl-3">Latest 13F</th>
               </tr>
@@ -457,11 +478,11 @@ export function InvestorsBoard({
           <table className="min-w-full text-sm">
             <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
               <tr>
-                <th className="w-8 py-2 pr-2">#</th>
-                <th className="py-2 pr-3">Stock</th>
-                <th className="px-3 py-2">Held by</th>
-                <th className="px-3 py-2 text-right">Avg weight</th>
-                {hasOwned && <th className="py-2 pl-3 text-right">You</th>}
+                <SortableTh label="#" sortKey="rank" firstDir="asc" {...consensusTh} className="w-8 py-2 pr-2" />
+                <SortableTh label="Stock" sortKey="stock" firstDir="asc" {...consensusTh} className="py-2 pr-3" />
+                <SortableTh label="Held by" sortKey="held" {...consensusTh} className="px-3 py-2" />
+                <SortableTh label="Avg weight" sortKey="weight" {...consensusTh} className="px-3 py-2 text-right" />
+                {hasOwned && <SortableTh label="You" sortKey="you" {...consensusTh} className="py-2 pl-3 text-right" />}
               </tr>
             </thead>
             <tbody>
