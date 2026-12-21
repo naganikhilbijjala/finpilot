@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PriceHistory } from "@/lib/market/parse";
 import { buildAccountSeries } from "@/lib/returns/series";
 import type { ActivityView } from "@/lib/snaptrade/types";
-import { tradingCheck } from "../trading";
+import { sameMoneyInIndex, tradingCheck } from "../trading";
 
 // Weekly calendar over ~2.2 years.
 const START = Date.parse("2024-10-01T00:00:00Z");
@@ -28,7 +28,7 @@ const act = (date: string, type: string, ticker: string | null, units: number | 
 function check(activities: ActivityView[], histories: Map<string, PriceHistory>) {
   const series = buildAccountSeries({ id: "a", name: "A", activities, actualValue: null }, dates, histories);
   const bench = dates.map((_, i) => 100 + i);
-  return tradingCheck({ dates, t: series.t, firstIdx: series.firstIdx, bench, accounts: [{ activities }], histories });
+  return tradingCheck({ dates, t: series.t, v: series.v, cf: series.cf, firstIdx: series.firstIdx, bench, accounts: [{ activities }], histories });
 }
 
 describe("tradingCheck", () => {
@@ -83,5 +83,38 @@ describe("tradingCheck", () => {
   it("only reports windows your history covers", () => {
     const activities = [act(dates[0], "CONTRIBUTION", null, null, 1000), act(dates[0], "BUY", "AAA", 10, -1000)];
     expect(check(activities, histories).windows.map((w) => w.years)).toEqual([1]);
+  });
+
+  it("judges trading only when you sold from a mostly invested start", () => {
+    // Buy-only, every two weeks: nothing sold, so no "did trading help" verdict.
+    const activities: ActivityView[] = [act(dates[0], "CONTRIBUTION", null, null, 1000), act(dates[0], "BUY", "AAA", 10, -1000)];
+    for (let i = 2; i < end; i += 2) {
+      activities.push(act(dates[i], "CONTRIBUTION", null, null, 200));
+      activities.push(act(dates[i], "BUY", "AAA", 200 / (100 + i), -200));
+    }
+    const oneYear = check(activities, histories).windows.find((w) => w.years === 1)!;
+    expect(oneYear.sells).toBe(0);
+    expect(oneYear.judgesTrading).toBe(false);
+    expect(oneYear.index.netDeposits).toBeGreaterThan(4000);
+    expect(oneYear.index.actualValue).toBeGreaterThan(0);
+  });
+});
+
+describe("sameMoneyInIndex", () => {
+  it("replays deposits through the index on the same days", () => {
+    // Index doubles on day 2. Start with 100, deposit 50 on day 1 (before the jump).
+    const v = [100, 150, 150];
+    const cf = [100, 150, 150];
+    const bench = [1, 1, 2];
+    const r = sameMoneyInIndex(v, cf, bench, 0, 2);
+    expect(r.indexValue).toBeCloseTo(300);
+    expect(r.actualValue).toBe(150);
+    expect(r.netDeposits).toBe(50);
+    expect(r.startValue).toBe(100);
+  });
+
+  it("takes withdrawals out on the day they happen", () => {
+    const r = sameMoneyInIndex([100, 50, 50], [100, 50, 50], [1, 1, 1.1], 0, 2);
+    expect(r.indexValue).toBeCloseTo(55);
   });
 });

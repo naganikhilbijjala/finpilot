@@ -1,4 +1,7 @@
+import { Suspense } from "react";
 import { Card } from "@/components/ui/Card";
+import { FeeAlternatives } from "./FeeAlternatives";
+import { SUGGEST_FROM_RATIO } from "@/lib/checkup/alternatives";
 import { Notice } from "@/components/ui/Notice";
 import {
   ASSUMED_GROWTH,
@@ -18,7 +21,8 @@ const PENDING = Symbol("pending");
 const FAILED = Symbol("failed");
 
 /** Fees are small numbers: 0.03%, 0.75%. */
-const feePct = (ratio: number) => `${(ratio * 100).toFixed(4).replace(/(\.\d\d\d*?)0+$/, "$1")}%`;
+const feePct = (ratio: number) =>
+  ratio >= 0.001 ? `${(ratio * 100).toFixed(2)}%` : `${(ratio * 100).toFixed(4).replace(/(\.\d\d\d*?)0+$/, "$1")}%`;
 
 const LEVEL: Record<FeeLevel, { label: string; className: string }> = {
   low: { label: "Low", className: "bg-emerald-50 text-emerald-700" },
@@ -70,6 +74,9 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
       };
     });
   const check = feeCheck(inputs, data.exposure.total);
+  const costly = check.rows
+    .filter((r) => r.ratio !== null && r.ratio >= SUGGEST_FROM_RATIO)
+    .map((r) => ({ ticker: r.ticker, value: r.value, ratio: r.ratio as number }));
   const published = check.rows.filter((r) => r.source === "published").map((r) => r.ticker);
 
   return (
@@ -142,6 +149,14 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
                 </tbody>
               </table>
             </div>
+          )}
+
+          {costly.length > 0 && (
+            <Suspense
+              fallback={<p className="text-sm text-gray-500">Looking for cheaper funds that hold much the same…</p>}
+            >
+              <FeeAlternatives funds={costly} currency={currency} />
+            </Suspense>
           )}
 
           <div className="space-y-1.5 text-xs text-gray-500">

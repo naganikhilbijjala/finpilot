@@ -125,6 +125,13 @@ export const loadSeriesMap = () => seriesMap("all", async () => new Map(await fe
 
 const loadFiling = (seriesId: string) => filings(seriesId, () => fetchFiling(seriesId));
 
+/** A fund's latest N-PORT holdings by ticker, or null if the SEC has none. Cached like the exposure page's. */
+export async function loadFundFiling(ticker: string): Promise<NportFiling | null> {
+  const t = normalizeTicker(ticker);
+  const seriesId = (await loadSeriesMap()).get(PROXIES[t] ?? t);
+  return seriesId ? loadFiling(seriesId) : null;
+}
+
 const FUND_KINDS = /etf|fund|mutual|oef|cef|uit/i;
 
 export interface LoadedExposure {

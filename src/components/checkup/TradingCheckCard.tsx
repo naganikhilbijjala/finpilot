@@ -8,26 +8,54 @@ import { formatMoney } from "@/lib/utils/format";
 
 /** Below this per-year gap, trading neither clearly helped nor hurt. */
 const NEUTRAL = 0.005;
+/** Within this share of your balance, you and the index are about even. */
+const EVEN = 0.005;
 
-function Verdict({ w }: { w: TradingWindow }) {
-  const period = w.years === 1 ? "the last year" : `the last ${w.years} years`;
-  if (w.trades === 0) return <p className="text-base text-gray-900">You made no trades over {period}: nothing to compare.</p>;
-  if (Math.abs(w.edgePerYear) < NEUTRAL) {
+const periodOf = (w: TradingWindow) => (w.years === 1 ? "the last year" : `the last ${w.years} years`);
+
+function IndexVerdict({ w }: { w: TradingWindow }) {
+  const { actualValue, indexValue } = w.index;
+  const gap = actualValue - indexValue;
+  if (Math.abs(gap) <= EVEN * Math.max(actualValue, indexValue)) {
     return (
       <p className="text-base text-gray-900">
-        Over {period}, your {w.trades} trades <span className="font-semibold">made little difference</span> (
-        {signedPct(w.edgePerYear)}/yr).
+        Over {periodOf(w)}, you did <span className="font-semibold">about the same</span> as putting the same money in
+        an S&amp;P 500 fund.
+      </p>
+    );
+  }
+  const ahead = gap > 0;
+  return (
+    <p className="text-base text-gray-900">
+      Over {periodOf(w)}, you&apos;re{" "}
+      <span className={`font-semibold ${ahead ? "text-emerald-700" : "text-rose-700"}`}>
+        {formatMoney(Math.abs(gap), "USD")} {ahead ? "ahead of" : "behind"}
+      </span>{" "}
+      where the same money would be in an S&amp;P 500 fund.
+    </p>
+  );
+}
+
+/** Only shown when you sold something from a mostly invested start. */
+function SellingVerdict({ w }: { w: TradingWindow }) {
+  const sells = `${w.sells} ${w.sells === 1 ? "sale" : "sales"}`;
+  if (Math.abs(w.edgePerYear) < NEUTRAL) {
+    return (
+      <p className="text-sm text-gray-700">
+        <span className="font-medium">Selling:</span> compared with keeping what you held at the start, your {sells} and
+        other changes made little difference ({signedPct(w.edgePerYear)}/yr).
       </p>
     );
   }
   const helped = w.edgePerYear > 0;
   return (
-    <p className="text-base text-gray-900">
-      Over {period}, your trades{" "}
-      <span className={`font-semibold ${helped ? "text-emerald-700" : "text-rose-700"}`}>
+    <p className="text-sm text-gray-700">
+      <span className="font-medium">Selling:</span> compared with keeping what you held at the start (
+      {signedPct(w.untouched)}), your {sells} and other changes{" "}
+      <span className={`font-medium ${helped ? "text-emerald-700" : "text-rose-700"}`}>
         {helped ? "added" : "cost you"} {pct(Math.abs(w.edgePerYear))} a year
       </span>
-      , roughly {formatMoney(Math.abs(w.dollars), "USD")} {helped ? "gained" : "lost"} compared with leaving the portfolio alone.
+      .
     </p>
   );
 }
@@ -42,7 +70,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/** "Did my trading help?": actual return vs the start-of-period portfolio left untouched. */
+/** "How did my picks do?": your money against the same money in the S&P 500, plus a selling check when it applies. */
 export async function TradingCheckCard({ history }: { history: Promise<LoadedHistory> }) {
   let data;
   try {
@@ -54,7 +82,7 @@ export async function TradingCheckCard({ history }: { history: Promise<LoadedHis
   const spy = data.histories.get("SPY");
   if (data.dates.length === 0 || data.series.length === 0 || !spy) {
     return (
-      <Card title="Did my trading help?">
+      <Card title="How did my picks do?">
         <p className="text-sm text-gray-600">No transaction history to check yet.</p>
       </Card>
     );
@@ -64,16 +92,19 @@ export async function TradingCheckCard({ history }: { history: Promise<LoadedHis
   const check = tradingCheck({
     dates: data.dates,
     t: all.t,
+    v: all.v,
+    cf: all.cf,
     firstIdx: all.firstIdx,
     bench: benchmarkIndex(data.dates, spy),
     accounts: data.inputs,
     histories: data.histories,
   });
 
+  const judged = check.windows.some((w) => w.judgesTrading);
   return (
     <Card
-      title="Did my trading help?"
-      subtitle="Your actual return against the exact portfolio you held at the start, left alone: same shares, same cash, dividends reinvested. The gap is what all your buying and selling since then added or cost."
+      title="How did my picks do?"
+      subtitle="What you have now, against putting the same money into an S&P 500 fund: your starting balance and every deposit and withdrawal, on the same days."
     >
       {check.windows.length === 0 ? (
         <p className="text-sm text-gray-600">This needs at least a year of history in these accounts.</p>
@@ -81,19 +112,30 @@ export async function TradingCheckCard({ history }: { history: Promise<LoadedHis
         <div className="space-y-6">
           {check.windows.map((w) => (
             <div key={w.years} className="space-y-3 border-b border-gray-100 pb-5 last:border-0 last:pb-0">
-              <Verdict w={w} />
+              <IndexVerdict w={w} />
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Stat label="Your return" value={signedPct(w.actual)} hint={`since ${shortDate(w.from)}`} />
-                <Stat label="If left alone" value={signedPct(w.untouched)} hint={`${formatMoney(w.startValue, "USD")} at the start`} />
-                <Stat label="S&P 500" value={signedPct(w.bench)} hint="for context" />
-                <Stat label="Trades" value={String(w.trades)} hint={`${formatMoney(w.traded, "USD")} bought and sold`} />
+                <Stat
+                  label="You have"
+                  value={formatMoney(w.index.actualValue, "USD")}
+                  hint={`since ${shortDate(w.from)}`}
+                />
+                <Stat label="Same money in S&P 500" value={formatMoney(w.index.indexValue, "USD")} />
+                <Stat
+                  label="Money in"
+                  value={formatMoney(w.index.startValue + w.index.netDeposits, "USD")}
+                  hint={`${formatMoney(w.index.startValue, "USD")} at the start + ${formatMoney(w.index.netDeposits, "USD")} added`}
+                />
+                <Stat label="Your return" value={signedPct(w.actual)} hint={`S&P 500 ${signedPct(w.bench)}`} />
               </div>
+              {w.judgesTrading && <SellingVerdict w={w} />}
             </div>
           ))}
           <p className="text-xs text-gray-500">
-            Time-weighted, so deposits and withdrawals don&apos;t count as gains or losses, but new money left sitting in
-            cash does count against your trades. Option trades are left out.
-            {check.unpriced.length > 0 && ` No price history for ${check.unpriced.join(", ")}, so they're left out of "if left alone".`}
+            Dividends are reinvested on both sides. &quot;Your return&quot; is time-weighted, so deposits don&apos;t
+            count as gains. Option trades are left out.
+            {judged &&
+              check.unpriced.length > 0 &&
+              ` No price history for ${check.unpriced.join(", ")}, so they're left out of "what you held at the start".`}
           </p>
         </div>
       )}
