@@ -84,9 +84,11 @@ const fetchSeriesPairs = unstable_cache(
 
 /** Latest N-PORT filing for a fund series, CUSIPs included. Not cached: callers cache what they keep. */
 export async function fetchNportDocument(seriesId: string): Promise<NportFiling> {
+  // EDGAR only accepts count values of 10, 20, ... 100 or 500 (anything else is a 400);
+  // the feed is newest first, so the first filing-href is the latest.
   const feed = await (
     await secFetch(
-      `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${seriesId}&type=NPORT-P&dateb=&owner=include&count=1&output=atom`
+      `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${seriesId}&type=NPORT-P&dateb=&owner=include&count=10&output=atom`
     )
   ).text();
   const href = feed.match(/<filing-href>([^<]+)<\/filing-href>/)?.[1];

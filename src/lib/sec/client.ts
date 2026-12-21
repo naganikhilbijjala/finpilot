@@ -67,7 +67,9 @@ export async function secFetch(url: string): Promise<Response> {
       }
       throw new SecRateLimitError(path, 60);
     }
-    throw new Error(`SEC ${res.status} for ${path}`);
+    // EDGAR explains client errors in a short plain-text body; pass it on.
+    const detail = res.status >= 400 && res.status < 500 ? (await res.text().catch(() => "")).trim().slice(0, 200) : "";
+    throw new Error(`SEC ${res.status} for ${path}${detail && !detail.startsWith("<") ? `: ${detail}` : ""}`);
   }
 }
 
