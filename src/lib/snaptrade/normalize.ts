@@ -51,6 +51,7 @@ export function normalizeInvestmentAccount(
     name: account.display_name?.trim() || institution,
     institution,
     maskedNumber: maskAccountNumber(account.masked_account_number),
+    rawType: account.raw_type?.trim() || null,
     totalValue: num(account.net_value?.amount),
     cash: num(balance?.cash),
     currency: account.net_value?.currency ?? balance?.currency?.code ?? null,

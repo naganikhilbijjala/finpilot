@@ -6,6 +6,8 @@ export interface AccountView {
   institution: string;
   /** Last 4 characters only. */
   maskedNumber: string;
+  /** The broker's account type, e.g. "Individual", "Roth IRA"; null when not reported. */
+  rawType?: string | null;
   totalValue: number | null;
   cash: number | null;
   currency: string | null;
