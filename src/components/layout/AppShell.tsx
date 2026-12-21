@@ -51,6 +51,7 @@ function buildSections(brokerage: boolean): NavSection[] {
     items: [
       { href: "/screener", label: "Screener", icon: <SparkIcon /> },
       { href: "/investors", label: "Top investors", icon: <TrophyIcon /> },
+      { href: "/funds", label: "Fund track records", icon: <ChartIcon /> },
     ],
   });
   sections.push({
