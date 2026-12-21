@@ -5,12 +5,17 @@ vi.mock("server-only", () => ({}));
 const listUserAccounts = vi.fn();
 const getAllAccountPositions = vi.fn();
 const getUserAccountBalance = vi.fn();
-vi.mock("../client", () => ({
-  getSnaptrade: () => ({
-    accountInformation: {
-      listUserAccounts,
-      getAllAccountPositions,
-      getUserAccountBalance,
+// The signed-in user, as the access check would report them.
+let currentUser = "user-1";
+vi.mock("../access", () => ({
+  requireBrokerage: async () => ({
+    userId: currentUser,
+    client: {
+      accountInformation: {
+        listUserAccounts,
+        getAllAccountPositions,
+        getUserAccountBalance,
+      },
     },
   }),
 }));
@@ -49,6 +54,7 @@ describe("fetchSnapshot", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     clearSnapshotCache();
+    currentUser = "user-1";
   });
 
   it("reports a failing account without hiding the others", async () => {
@@ -141,5 +147,20 @@ describe("fetchSnapshot", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps each user's accounts apart", async () => {
+    listUserAccounts.mockResolvedValueOnce({ data: [acct("a", "Fidelity")] });
+    listUserAccounts.mockResolvedValueOnce({ data: [acct("z", "Schwab")] });
+    getAllAccountPositions.mockResolvedValue(positions);
+    getUserAccountBalance.mockResolvedValue({ data: [] });
+
+    const first = await fetchSnapshot();
+    currentUser = "user-2";
+    const second = await fetchSnapshot();
+
+    expect(first.accounts.map((a) => a.account.id)).toEqual(["a"]);
+    expect(second.accounts.map((a) => a.account.id)).toEqual(["z"]);
+    expect(listUserAccounts).toHaveBeenCalledTimes(2);
   });
 });

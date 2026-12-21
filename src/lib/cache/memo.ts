@@ -4,6 +4,8 @@
 
 export interface Memo<T> {
   get(key: string, load: () => Promise<T>): Promise<T>;
+  delete(key: string): void;
+  deleteWhere(match: (key: string) => boolean): void;
   clear(): void;
 }
 
@@ -30,6 +32,12 @@ export function memo<T>(ttlMs: number | ((value: T) => number)): Memo<T> {
         }
       );
       return entry.promise;
+    },
+    delete(key) {
+      store.delete(key);
+    },
+    deleteWhere(match) {
+      for (const key of [...store.keys()]) if (match(key)) store.delete(key);
     },
     clear() {
       store.clear();

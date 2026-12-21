@@ -4,21 +4,21 @@ import { resolvePageView, type ResolvedView } from "@/lib/groups/views";
 import { AccountReturns } from "@/components/returns/AccountReturns";
 import { TickerReturns } from "@/components/returns/TickerReturns";
 import { Card } from "@/components/ui/Card";
+import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { ChartIcon, PercentIcon, SparkIcon, WalletIcon } from "@/components/ui/Icons";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 import { loadReturns, type LoadedReturns } from "@/lib/returns/load";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 
 // Brokerage data must be fresh per request, never statically rendered.
 export const dynamic = "force-dynamic";
 
 export default async function ReturnsPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 
   let loaded: LoadedReturns | null = null;
@@ -27,9 +27,6 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
   if (!owner.ok) {
     error = owner.message;
-  } else if (!isSnaptradeConfigured()) {
-    error =
-      "SnapTrade isn't configured. Set SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in .env.local and restart the server.";
   } else {
     try {
       scope = await resolvePageView((await searchParams).view, "investments");
@@ -61,7 +58,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         }
       />
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <BrokerageNotice error={error} connect={!owner.ok} />
 
       {loaded && result && p && (
         <>

@@ -1,5 +1,6 @@
 import "server-only";
-import { getSnaptrade } from "./client";
+import { requireBrokerage } from "./access";
+import type { SnaptradeClient } from "./client";
 import { memo } from "@/lib/cache/memo";
 import { describeError } from "./errors";
 import { withRetry } from "./retry";
@@ -25,9 +26,18 @@ export function clearSnapshotCache() {
   cache.clear();
 }
 
-/** Concurrent callers (several sections of one page) share a single fetch. */
-export function fetchSnapshot(): Promise<SnapshotResult> {
-  return cache.get("snapshot", fetchSnapshotUncached);
+/** Forgets one user's accounts, e.g. after they change or remove their key. */
+export function forgetSnapshot(userId: string) {
+  cache.delete(userId);
+}
+
+/**
+ * The signed-in user's accounts, read with their own SnapTrade key. Cached per
+ * user; concurrent callers (several sections of one page) share a single fetch.
+ */
+export async function fetchSnapshot(): Promise<SnapshotResult> {
+  const { userId, client } = await requireBrokerage();
+  return cache.get(userId, () => fetchSnapshotUncached(client));
 }
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -41,8 +51,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-async function fetchSnapshotUncached(): Promise<SnapshotResult> {
-  const snaptrade = getSnaptrade();
+async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<SnapshotResult> {
   const { data: accounts } =
     await snaptrade.accountInformation.listUserAccounts();
 

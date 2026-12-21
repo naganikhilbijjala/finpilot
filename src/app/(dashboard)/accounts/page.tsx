@@ -2,10 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountCard } from "@/components/accounts/AccountCard";
 import { Card } from "@/components/ui/Card";
+import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import { describeError } from "@/lib/snaptrade/errors";
 import { assignmentOf, GROUP_LABEL, managedKey } from "@/lib/groups/groups";
 import { getGroupSettings } from "@/lib/groups/settings";
@@ -17,7 +17,7 @@ import type { SnapshotResult } from "@/lib/snaptrade/types";
 export const dynamic = "force-dynamic";
 
 export default async function AccountsPage() {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 
   let snapshot: SnapshotResult | null = null;
@@ -25,9 +25,6 @@ export default async function AccountsPage() {
 
   if (!owner.ok) {
     error = owner.message;
-  } else if (!isSnaptradeConfigured()) {
-    error =
-      "SnapTrade isn't configured. Set SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in .env.local and restart the server.";
   } else {
     try {
       snapshot = await fetchSnapshot();
@@ -70,7 +67,7 @@ export default async function AccountsPage() {
         }
       />
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <BrokerageNotice error={error} connect={!owner.ok} />
 
       {snapshot && (
         <>

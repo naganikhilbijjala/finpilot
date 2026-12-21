@@ -8,12 +8,12 @@ import { CombinedHoldings } from "@/components/overview/CombinedHoldings";
 import { Movers } from "@/components/overview/Movers";
 import { StatCards } from "@/components/overview/StatCards";
 import { Card } from "@/components/ui/Card";
+import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buildOverview, type Overview } from "@/lib/snaptrade/aggregate";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import { filterSnapshot } from "@/lib/groups/groups";
 import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 
@@ -21,7 +21,7 @@ import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 export const dynamic = "force-dynamic";
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 
   let overview: Overview | null = null;
@@ -30,9 +30,6 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   if (!owner.ok) {
     error = owner.message;
-  } else if (!isSnaptradeConfigured()) {
-    error =
-      "SnapTrade isn't configured. Set SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in .env.local and restart the server.";
   } else {
     try {
       scope = await resolvePageView((await searchParams).view, "mine");
@@ -55,7 +52,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      {error && <Notice tone="error">{error}</Notice>}
+      <BrokerageNotice error={error} connect={!owner.ok} />
 
       {overview && (
         <>

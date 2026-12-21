@@ -1,21 +1,21 @@
 import { redirect } from "next/navigation";
 import { FilingsFeed } from "@/components/filings/FilingsFeed";
 import { ViewSwitcher } from "@/components/groups/ViewSwitcher";
+import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { MissingSecAgentError } from "@/lib/exposure/load";
 import { resolvePageView, type ResolvedView } from "@/lib/groups/views";
 import { loadFeed, type LoadedFeed } from "@/lib/sec/loadFeed";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 
 export const dynamic = "force-dynamic";
 
 const DAYS = 120;
 
 export default async function FilingsPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 
   let data: LoadedFeed | null = null;
@@ -24,8 +24,6 @@ export default async function FilingsPage({ searchParams }: { searchParams: Prom
 
   if (!owner.ok) {
     error = owner.message;
-  } else if (!isSnaptradeConfigured()) {
-    error = "SnapTrade isn't configured. Set SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY and restart the server.";
   } else {
     try {
       scope = await resolvePageView((await searchParams).view, "investments");
@@ -44,7 +42,7 @@ export default async function FilingsPage({ searchParams }: { searchParams: Prom
         actions={scope && <ViewSwitcher views={scope.views} active={scope.view.key} />}
         description={`What the companies you own told the SEC in the last ${DAYS} days: earnings, annual and quarterly reports, executive changes, deals and red flags. Covers every stock you hold directly plus the largest ones inside your funds.`}
       />
-      {error && <Notice tone="error">{error}</Notice>}
+      <BrokerageNotice error={error} connect={!owner.ok} />
       {data && (
         <>
           {data.failures.length > 0 && (

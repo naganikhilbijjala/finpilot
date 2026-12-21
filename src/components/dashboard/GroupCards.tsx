@@ -3,7 +3,7 @@ import { ArrowRightIcon, UsersIcon } from "@/components/ui/Icons";
 import { filterSnapshot, viewPredicate, type EmergencyTarget, type View } from "@/lib/groups/groups";
 import { resolvePageView } from "@/lib/groups/views";
 import { buildOverview } from "@/lib/snaptrade/aggregate";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
+import { hasBrokerage } from "@/lib/snaptrade/access";
 import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 
@@ -25,7 +25,7 @@ function CardShell({ href, children }: { href: string; children: React.ReactNode
 
 /** One card per account group: your investments, emergency fund, and each person you manage money for. */
 export async function GroupCards() {
-  if (!isSnaptradeConfigured()) return null;
+  if (!(await hasBrokerage())) return null;
   let scope;
   let snapshot;
   try {

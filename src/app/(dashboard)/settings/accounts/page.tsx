@@ -1,17 +1,17 @@
 import { redirect } from "next/navigation";
 import { AccountGroupsForm, type AccountRow } from "@/components/groups/AccountGroupsForm";
+import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getGroupSettings } from "@/lib/groups/settings";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 
 export const dynamic = "force-dynamic";
 
 export default async function AccountGroupsPage() {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 
   let accounts: AccountRow[] | null = null;
@@ -20,8 +20,6 @@ export default async function AccountGroupsPage() {
 
   if (!owner.ok) {
     error = owner.message;
-  } else if (!isSnaptradeConfigured()) {
-    error = "SnapTrade isn't configured, so there are no brokerage accounts to group yet.";
   } else {
     try {
       const snapshot = await fetchSnapshot();
@@ -59,7 +57,7 @@ export default async function AccountGroupsPage() {
           the Supabase SQL editor.
         </Notice>
       )}
-      {error && <Notice tone="error">{error}</Notice>}
+      <BrokerageNotice error={error} connect={!owner.ok} />
       {accounts && (
         <AccountGroupsForm accounts={accounts} assignments={settings.assignments} target={settings.target} />
       )}

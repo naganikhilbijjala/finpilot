@@ -1,9 +1,10 @@
 import { getCurrentUser } from "@/lib/supabase/server";
 
 /**
- * A SnapTrade Personal key represents one person, so SnapTrade data is only
- * ever served to the account whose email matches OWNER_EMAIL. Fails closed
- * when OWNER_EMAIL is unset.
+ * The app owner (OWNER_EMAIL): may run admin actions such as the screener sync,
+ * and uses the server's SnapTrade key until they save their own. Everyone's
+ * brokerage data goes through access.ts, with their own key. Fails closed when
+ * OWNER_EMAIL is unset.
  */
 export function isOwnerEmail(email: string | null | undefined): boolean {
   const owner = process.env.OWNER_EMAIL?.trim().toLowerCase();

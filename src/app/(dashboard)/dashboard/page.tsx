@@ -8,9 +8,10 @@ import { ManualPortfolio } from "@/components/dashboard/ManualPortfolio";
 import { PerformancePreview } from "@/components/dashboard/PerformancePreview";
 import { Button } from "@/components/ui/Button";
 import { PlusIcon, UploadIcon } from "@/components/ui/Icons";
+import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSkeleton, StatsSkeleton } from "@/components/ui/Skeleton";
-import { isOwnerEmail } from "@/lib/snaptrade/owner";
+import { hasBrokerage } from "@/lib/snaptrade/access";
 import { getCurrentUser } from "@/lib/supabase/server";
 
 // Brokerage data must be fresh per request, never statically rendered.
@@ -20,7 +21,7 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const isOwner = isOwnerEmail(user.email);
+  const connected = await hasBrokerage();
   const name = user.email?.split("@")[0] ?? "there";
 
   return (
@@ -44,7 +45,16 @@ export default async function DashboardPage() {
         }
       />
 
-      {isOwner && (
+      {!connected && (
+        <Notice>
+          Want your brokerage accounts here too? Link them with your own free SnapTrade key.{" "}
+          <Link href="/settings/brokerage" className="font-semibold text-primary-700 underline underline-offset-2">
+            Connect your brokerage
+          </Link>
+        </Notice>
+      )}
+
+      {connected && (
         <>
           <Suspense
             fallback={
@@ -82,8 +92,8 @@ export default async function DashboardPage() {
         </>
       )}
 
-      <Suspense fallback={isOwner ? null : <StatsSkeleton />}>
-        <ManualPortfolio userId={user.id} quietWhenEmpty={isOwner} />
+      <Suspense fallback={connected ? null : <StatsSkeleton />}>
+        <ManualPortfolio userId={user.id} quietWhenEmpty={connected} />
       </Suspense>
     </div>
   );

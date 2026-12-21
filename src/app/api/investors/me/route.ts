@@ -1,23 +1,18 @@
 import { NextResponse } from "next/server";
 import { loadMyStanding } from "@/lib/investors/mine";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import type { APIError } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** GET /api/investors/me — your own returns, for the Top investors table (owner only). */
+/** GET /api/investors/me — your own returns, for the Top investors table (users with a connected brokerage). */
 export async function GET() {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok) {
     const error: APIError = { error: owner.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN", message: owner.message };
     return NextResponse.json(error, { status: owner.status });
-  }
-  if (!isSnaptradeConfigured()) {
-    const error: APIError = { error: "NOT_CONFIGURED", message: "Brokerage isn't connected" };
-    return NextResponse.json(error, { status: 404 });
   }
   try {
     const standing = await loadMyStanding();

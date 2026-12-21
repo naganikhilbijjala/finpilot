@@ -5,7 +5,6 @@ import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { buildOverview } from "@/lib/snaptrade/aggregate";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
 import { describeError } from "@/lib/snaptrade/errors";
 import { filterSnapshot } from "@/lib/groups/groups";
 import { resolvePageView } from "@/lib/groups/views";
@@ -13,15 +12,6 @@ import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 
 /** Net worth, allocation and movers for your own money (managed accounts excluded). */
 export async function BrokerageOverview() {
-  if (!isSnaptradeConfigured()) {
-    return (
-      <Notice tone="warning">
-        SnapTrade isn&apos;t configured. Set SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY in
-        .env.local and restart the server.
-      </Notice>
-    );
-  }
-
   let overview;
   try {
     const { include } = await resolvePageView("mine", "mine");

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { checkOwner } from "@/lib/snaptrade/owner";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import { createClient } from "@/lib/supabase/server";
 
 export interface SaveState {
@@ -27,7 +27,7 @@ const Payload = z.object({
 });
 
 export async function saveAccountGroups(_prev: SaveState | null, formData: FormData): Promise<SaveState> {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok) return { ok: false, message: owner.message };
 
   const ids = formData.getAll("accountId").map(String);

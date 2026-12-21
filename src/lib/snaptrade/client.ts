@@ -1,32 +1,25 @@
 import "server-only";
 import { Snaptrade, SnaptradeAuth } from "snaptrade-typescript-sdk";
 
-let client: Snaptrade<ReturnType<typeof SnaptradeAuth.personalApiKey>> | null =
-  null;
-
-export function isSnaptradeConfigured(): boolean {
-  return Boolean(
-    process.env.SNAPTRADE_CLIENT_ID && process.env.SNAPTRADE_CONSUMER_KEY
-  );
+/** A SnapTrade Personal API key: it reads one person's own brokerage accounts. */
+export interface SnaptradeKey {
+  clientId: string;
+  consumerKey: string;
 }
 
+export type SnaptradeClient = Snaptrade<ReturnType<typeof SnaptradeAuth.personalApiKey>>;
+
 /**
- * Lazily-built SDK client (Personal key). Lazy so a missing key fails the
- * request that needs it, not `next build`.
+ * The key in the server's environment (SNAPTRADE_CLIENT_ID / SNAPTRADE_CONSUMER_KEY).
+ * Used only for the app owner (OWNER_EMAIL) until they save a key of their own.
  */
-export function getSnaptrade() {
-  if (client) return client;
+export function serverKey(): SnaptradeKey | null {
+  const clientId = process.env.SNAPTRADE_CLIENT_ID?.trim();
+  const consumerKey = process.env.SNAPTRADE_CONSUMER_KEY?.trim();
+  return clientId && consumerKey ? { clientId, consumerKey } : null;
+}
 
-  const clientId = process.env.SNAPTRADE_CLIENT_ID;
-  const consumerKey = process.env.SNAPTRADE_CONSUMER_KEY;
-  if (!clientId || !consumerKey) {
-    throw new Error(
-      "SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY must be set in .env.local"
-    );
-  }
-
-  client = new Snaptrade({
-    auth: SnaptradeAuth.personalApiKey({ clientId, consumerKey }),
-  });
-  return client;
+/** An SDK client for one person's key. Cheap to build; nothing is shared between keys. */
+export function snaptradeClient(key: SnaptradeKey): SnaptradeClient {
+  return new Snaptrade({ auth: SnaptradeAuth.personalApiKey(key) });
 }

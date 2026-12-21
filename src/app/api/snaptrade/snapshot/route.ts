@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkOwner } from "@/lib/snaptrade/owner";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
+import { checkBrokerage } from "@/lib/snaptrade/access";
 import { describeError } from "@/lib/snaptrade/errors";
 import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 import type { APIError } from "@/lib/types";
@@ -9,24 +8,16 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET /api/snaptrade/snapshot
- * Read-only accounts + positions from SnapTrade (owner only).
+ * Read-only accounts + positions from SnapTrade, with the signed-in user's own key.
  */
 export async function GET() {
-  const owner = await checkOwner();
+  const owner = await checkBrokerage();
   if (!owner.ok) {
     const error: APIError = {
       error: owner.status === 401 ? "UNAUTHORIZED" : "FORBIDDEN",
       message: owner.message,
     };
     return NextResponse.json(error, { status: owner.status });
-  }
-
-  if (!isSnaptradeConfigured()) {
-    const error: APIError = {
-      error: "NOT_CONFIGURED",
-      message: "SnapTrade credentials are not set on the server",
-    };
-    return NextResponse.json(error, { status: 503 });
   }
 
   try {

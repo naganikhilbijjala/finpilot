@@ -4,6 +4,7 @@ import {
   ChartIcon,
   DocumentIcon,
   HomeIcon,
+  KeyIcon,
   LayersIcon,
   LogoutIcon,
   PercentIcon,
@@ -19,11 +20,16 @@ import { Logo } from "./Logo";
 import { MobileNav } from "./MobileNav";
 import { NavLinks, type NavSection } from "./NavLinks";
 
-function buildSections(isOwner: boolean): NavSection[] {
+function buildSections(brokerage: boolean): NavSection[] {
   const sections: NavSection[] = [
     { items: [{ href: "/dashboard", label: "Dashboard", icon: <HomeIcon /> }] },
   ];
-  if (isOwner) {
+  if (!brokerage) {
+    sections.push({
+      title: "Brokerage",
+      items: [{ href: "/settings/brokerage", label: "Connect brokerage", icon: <KeyIcon /> }],
+    });
+  } else {
     sections.push({
       title: "Brokerage",
       items: [
@@ -34,6 +40,7 @@ function buildSections(isOwner: boolean): NavSection[] {
         { href: "/returns", label: "Returns", icon: <PercentIcon /> },
         { href: "/accounts", label: "Accounts", icon: <BankIcon /> },
         { href: "/settings/accounts", label: "Account groups", icon: <UsersIcon /> },
+        { href: "/settings/brokerage", label: "Brokerage key", icon: <KeyIcon /> },
       ],
     });
   }
@@ -56,11 +63,11 @@ function buildSections(isOwner: boolean): NavSection[] {
 
 function SidebarBody({
   email,
-  isOwner,
+  brokerage,
   signOut,
 }: {
   email: string;
-  isOwner: boolean;
+  brokerage: boolean;
   signOut: () => Promise<void>;
 }) {
   return (
@@ -69,7 +76,7 @@ function SidebarBody({
         <div className="mb-5 px-1">
           <StockSearch />
         </div>
-        <NavLinks sections={buildSections(isOwner)} />
+        <NavLinks sections={buildSections(brokerage)} />
       </div>
       <div className="mt-6 border-t border-gray-200/80 pt-4">
         <div className="flex items-center gap-3 px-1">
@@ -79,7 +86,7 @@ function SidebarBody({
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-gray-900">{email}</p>
             <p className="text-xs text-gray-500">
-              {isOwner ? "Brokerage connected" : "Manual portfolio"}
+              {brokerage ? "Brokerage connected" : "Manual portfolio"}
             </p>
           </div>
         </div>
@@ -99,16 +106,16 @@ function SidebarBody({
 
 export function AppShell({
   email,
-  isOwner,
+  brokerage,
   signOut,
   children,
 }: {
   email: string;
-  isOwner: boolean;
+  brokerage: boolean;
   signOut: () => Promise<void>;
   children: ReactNode;
 }) {
-  const sidebar = <SidebarBody email={email} isOwner={isOwner} signOut={signOut} />;
+  const sidebar = <SidebarBody email={email} brokerage={brokerage} signOut={signOut} />;
 
   return (
     <div className="min-h-screen lg:pl-64">

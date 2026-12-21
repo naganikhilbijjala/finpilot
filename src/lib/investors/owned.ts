@@ -1,9 +1,7 @@
 import "server-only";
 import { loadExposure } from "@/lib/exposure/load";
 import { resolvePageView } from "@/lib/groups/views";
-import { isSnaptradeConfigured } from "@/lib/snaptrade/client";
-import { isOwnerEmail } from "@/lib/snaptrade/owner";
-import { getCurrentUser } from "@/lib/supabase/server";
+import { hasBrokerage } from "@/lib/snaptrade/access";
 
 /**
  * Ticker -> percent of your invested money (looking through funds), for
@@ -11,8 +9,7 @@ import { getCurrentUser } from "@/lib/supabase/server";
  * isn't connected or can't be read; the investors pages work without it.
  */
 export async function loadOwnedTickers(): Promise<Record<string, number>> {
-  const user = await getCurrentUser();
-  if (!isOwnerEmail(user?.email) || !isSnaptradeConfigured()) return {};
+  if (!(await hasBrokerage())) return {};
   try {
     const { include } = await resolvePageView("investments", "investments");
     const { exposure } = await loadExposure(include);

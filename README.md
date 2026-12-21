@@ -175,6 +175,22 @@ When adding a transaction, provide:
 ### Stock Prices
 - `GET /api/stocks/{ticker}` - Get current stock price
 
+## Brokerage accounts (SnapTrade)
+
+Each user links their own brokerage with their own free SnapTrade Personal key:
+
+1. Run `supabase/migrations/006_brokerage_credentials.sql` in the Supabase SQL editor.
+2. Set `BROKERAGE_ENCRYPTION_KEY` on the server to the output of `openssl rand -base64 32`,
+   and `SUPABASE_SERVICE_ROLE_KEY`. Back the encryption key up: saved keys can't be read without it.
+3. Each user signs up, opens **Settings > Brokerage** (or **Connect brokerage** in the sidebar),
+   and pastes the Client ID and Consumer key of a SnapTrade Personal key.
+
+Keys are checked with SnapTrade, then encrypted with AES-256-GCM (bound to the user's id)
+before they're stored in `brokerage_credentials`, a table only the server can read. They're
+never sent back to the browser or logged, and the app only reads accounts. Each user's
+brokerage data and caches are kept per user. The owner (`OWNER_EMAIL`) can keep using
+`SNAPTRADE_CLIENT_ID` / `SNAPTRADE_CONSUMER_KEY` from the environment until they save their own key.
+
 ## Deployment
 
 ### Deploy to Vercel
