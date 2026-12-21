@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { GoogleButton, OrDivider } from "./GoogleButton";
 
 export function SignupForm() {
   const router = useRouter();
@@ -78,6 +79,9 @@ export function SignupForm() {
       <div className="rounded-2xl border border-gray-200/80 bg-white p-8 shadow-elevated">
         <h2 className="text-2xl font-semibold tracking-tight text-gray-900">Create your account</h2>
         <p className="mb-6 mt-1 text-sm text-gray-500">Start tracking your portfolio in minutes.</p>
+
+        <GoogleButton label="Sign up with Google" />
+        <OrDivider />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
