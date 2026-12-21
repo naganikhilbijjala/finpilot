@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { memo } from "@/lib/cache/memo";
 import { normalizeTicker } from "@/lib/exposure/names";
+import { publishedFee } from "./publishedFees";
 import { classIdsInHeader, parseExpenseRatios } from "@/lib/sec/expenseRatios";
 import { secFetch } from "@/lib/sec/client";
 
@@ -109,15 +110,20 @@ const ratiosMemo = memo<Map<string, { ratio: number; periodEnd: string }>>(DAY_S
 
 export interface FundFee {
   ratio: number;
-  /** End of the period the report covers. */
-  periodEnd: string;
+  /** End of the period the report covers; null for a published fee. */
+  periodEnd: string | null;
+  /** "sec": read from the fund's SEC report. "published": from the sponsor's site (see publishedFees). */
+  source: "sec" | "published";
 }
 
 /**
  * A fund's expense ratio from its latest SEC report, or null when the SEC has
- * none for it (e.g. SPY, which is an older kind of fund that files differently).
+ * none for it. A few older funds the SEC can't give us (SPY, DIA, MDY) use the
+ * sponsor's published fee instead.
  */
 export async function expenseRatioFor(ticker: string): Promise<FundFee | null> {
+  const published = publishedFee(ticker);
+  if (published !== null) return { ratio: published, periodEnd: null, source: "published" };
   const fund = (await loadFundClasses()).get(normalizeTicker(ticker));
   if (!fund) return null;
   const index = await indexMemo.get(String(fund.cik), async () => new Map(await fetchReportIndex(fund.cik)));
@@ -127,5 +133,6 @@ export async function expenseRatioFor(ticker: string): Promise<FundFee | null> {
     accession,
     async () => new Map((await fetchReportRatios(fund.cik, accession)).map(([c, ratio, periodEnd]) => [c, { ratio, periodEnd }]))
   );
-  return ratios.get(fund.classId) ?? null;
+  const found = ratios.get(fund.classId);
+  return found ? { ...found, source: "sec" } : null;
 }

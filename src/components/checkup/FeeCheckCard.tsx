@@ -18,7 +18,7 @@ const PENDING = Symbol("pending");
 const FAILED = Symbol("failed");
 
 /** Fees are small numbers: 0.03%, 0.75%. */
-const feePct = (ratio: number) => `${(ratio * 100).toFixed(ratio < 0.001 ? 3 : 2).replace(/0$/, "")}%`;
+const feePct = (ratio: number) => `${(ratio * 100).toFixed(4).replace(/(\.\d\d\d*?)0+$/, "$1")}%`;
 
 const LEVEL: Record<FeeLevel, { label: string; className: string }> = {
   low: { label: "Low", className: "bg-emerald-50 text-emerald-700" },
@@ -66,9 +66,11 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
         value: l.value,
         ratio: fee?.ratio ?? null,
         periodEnd: fee?.periodEnd ?? null,
+        source: fee?.source,
       };
     });
   const check = feeCheck(inputs, data.exposure.total);
+  const published = check.rows.filter((r) => r.source === "published").map((r) => r.ticker);
 
   return (
     <Card
@@ -118,6 +120,7 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
                       <td className="num px-3 py-2.5 text-right text-gray-700">{formatMoney(r.value, currency)}</td>
                       <td className="num px-3 py-2.5 text-right text-gray-900">
                         {r.ratio === null ? "Not found" : feePct(r.ratio)}
+                        {r.source === "published" && "*"}
                       </td>
                       <td className="num px-3 py-2.5 text-right text-gray-700">
                         {r.annualCost === null ? "" : formatMoney(r.annualCost, currency)}
@@ -143,14 +146,17 @@ export async function FeeCheckCard({ exposure }: { exposure: Promise<LoadedExpos
 
           <div className="space-y-1.5 text-xs text-gray-500">
             {pending.length > 0 && <p>Still looking up {pending.join(", ")} in SEC reports; reload in a minute.</p>}
+            {published.length > 0 && (
+              <p>
+                * {published.join(", ")}: the fund&apos;s published fee, since it doesn&apos;t file the SEC report the
+                others come from.
+              </p>
+            )}
             {failed.length > 0 && (
               <p>Couldn&apos;t reach the SEC for {failed.join(", ")} just now; reload in a minute.</p>
             )}
             {check.unknown.length > 0 && (
-              <p>
-                No fee in SEC fund reports for {check.unknown.join(", ")}. Some older funds, such as SPY, report
-                differently; check the fund&apos;s website.
-              </p>
+              <p>No fee in SEC fund reports for {check.unknown.join(", ")}; check the fund&apos;s website.</p>
             )}
             <p>
               Before switching, make sure a cheaper fund holds the same things. Selling in a taxable account can trigger

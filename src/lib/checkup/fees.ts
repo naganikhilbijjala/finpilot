@@ -26,6 +26,8 @@ export interface FundFeeInput {
   /** Null when no fee could be found. */
   ratio: number | null;
   periodEnd: string | null;
+  /** Where the fee came from, when known. */
+  source?: "sec" | "published";
 }
 
 export interface FeeRow extends FundFeeInput {
