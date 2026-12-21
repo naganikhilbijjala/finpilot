@@ -4,7 +4,8 @@ import type { SnaptradeClient } from "./client";
 import { memo } from "@/lib/cache/memo";
 import { describeError } from "./errors";
 import { withRetry } from "./retry";
-import { normalizeAccount, normalizePositions } from "./normalize";
+import type { InvestmentAccount } from "snaptrade-typescript-sdk";
+import { institutionNames, isInvestmentAccount, normalizeInvestmentAccount, normalizePositions } from "./normalize";
 import type { AccountSnapshot, SnapshotFailure, SnapshotResult } from "./types";
 
 /**
@@ -52,8 +53,19 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 }
 
 async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<SnapshotResult> {
-  const { data: accounts } =
-    await snaptrade.accountInformation.listUserAccounts();
+  // listAllUserAccounts replaces the deprecated listUserAccounts, which answers
+  // 410 Gone for SnapTrade accounts created after it was retired. It doesn't name
+  // the institution, so the connections list supplies "Robinhood", "Fidelity"...
+  const [{ data: listing }, connections] = await Promise.all([
+    withRetry(() => snaptrade.accountInformation.listAllUserAccounts()),
+    withRetry(() => snaptrade.connections.listBrokerageAuthorizations()).then(
+      (r) => r.data,
+      () => [] // names are cosmetic; accounts still load without them
+    ),
+  ]);
+  const names = institutionNames(connections);
+  const institutionOf = (account: InvestmentAccount) => names.get(account.connection_id) ?? "Brokerage";
+  const accounts = (listing.results ?? []).filter(isInvestmentAccount);
 
   const settled = await mapLimit(accounts, ACCOUNT_CONCURRENCY, async (account) => {
     const accountId = account.id;
@@ -71,15 +83,16 @@ async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<Snapsh
     if (positions.status === "rejected") {
       failures.push({
         accountId: account.id,
-        accountName: account.name?.trim() || account.institution_name,
+        accountName: account.display_name?.trim() || institutionOf(account),
         message: describeError(positions.reason),
       });
       continue;
     }
     // Cash is secondary: if only the balance call failed, still show positions.
     snapshots.push({
-      account: normalizeAccount(
+      account: normalizeInvestmentAccount(
         account,
+        institutionOf(account),
         balances.status === "fulfilled" ? balances.value.data : null
       ),
       positions: normalizePositions(positions.value.data.results),

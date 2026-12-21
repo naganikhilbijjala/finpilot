@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Account, AccountPosition } from "snaptrade-typescript-sdk";
+import type { AccountPosition, BrokerageAuthorization, InvestmentAccount } from "snaptrade-typescript-sdk";
 import {
+  institutionNames,
+  isInvestmentAccount,
   maskAccountNumber,
-  normalizeAccount,
+  normalizeInvestmentAccount,
   normalizePosition,
   normalizePositions,
 } from "../normalize";
@@ -91,35 +93,59 @@ describe("normalizePositions", () => {
   });
 });
 
-describe("normalizeAccount", () => {
+describe("normalizeInvestmentAccount", () => {
   const account = {
+    kind: "investment",
     id: "a1",
-    name: null,
-    number: "123456789",
-    institution_name: "Fidelity",
-    balance: { total: { amount: 1234.5, currency: "USD" } },
-    sync_status: {
-      holdings: { initial_sync_completed: false, last_successful_sync: null },
-    },
-  } as unknown as Account;
+    connection_id: "c1",
+    display_name: null,
+    masked_account_number: "****6789",
+    net_value: { amount: 1234.5, currency: "USD" },
+    sync_status: { positions: "2026-12-20T10:00:00Z", transactions: { initial_sync_completed: false } },
+    is_paper: false,
+  } as unknown as InvestmentAccount;
 
-  it("masks the account number and falls back to institution name", () => {
-    const a = normalizeAccount(account);
+  it("masks the account number and falls back to the institution's name", () => {
+    const a = normalizeInvestmentAccount(account, "Fidelity");
     expect(a.name).toBe("Fidelity");
+    expect(a.institution).toBe("Fidelity");
     expect(a.maskedNumber).toBe("••••6789");
-    expect(JSON.stringify(a)).not.toContain("123456789");
   });
 
   it("takes total from the account and cash from balances", () => {
-    const a = normalizeAccount(account, [{ cash: 50 }] as never);
+    const a = normalizeInvestmentAccount(account, "Fidelity", [{ cash: 50 }] as never);
     expect(a.totalValue).toBe(1234.5);
     expect(a.currency).toBe("USD");
     expect(a.cash).toBe(50);
+    expect(a.holdingsSyncedAt).toBe("2026-12-20T10:00:00Z");
     expect(a.initialSyncCompleted).toBe(false);
   });
 
   it("leaves cash null when balances are unavailable", () => {
-    expect(normalizeAccount(account, null).cash).toBeNull();
+    expect(normalizeInvestmentAccount(account, "Fidelity", null).cash).toBeNull();
+  });
+
+  it("prefers the account's own name", () => {
+    expect(normalizeInvestmentAccount({ ...account, display_name: " Roth IRA " }, "Fidelity").name).toBe("Roth IRA");
+  });
+});
+
+describe("institutionNames / isInvestmentAccount", () => {
+  it("names connections by brokerage, skipping ones without a name", () => {
+    const names = institutionNames([
+      { id: "c1", brokerage: { display_name: "Robinhood", name: "ROBINHOOD" } },
+      { id: "c2", brokerage: { name: "Fidelity" } },
+      { id: "c3", brokerage: {} },
+    ] as BrokerageAuthorization[]);
+    expect([...names]).toEqual([
+      ["c1", "Robinhood"],
+      ["c2", "Fidelity"],
+    ]);
+  });
+
+  it("keeps investment accounts only", () => {
+    expect(isInvestmentAccount({ kind: "investment" } as never)).toBe(true);
+    expect(isInvestmentAccount({ kind: "deposit" } as never)).toBe(false);
   });
 });
 

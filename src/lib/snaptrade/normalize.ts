@@ -1,7 +1,9 @@
 import type {
-  Account,
   AccountPosition,
   Balance,
+  BrokerageAuthorization,
+  ConnectionAccount,
+  InvestmentAccount,
 } from "snaptrade-typescript-sdk";
 import type { AccountUniversalActivity } from "snaptrade-typescript-sdk";
 import type { AccountView, ActivityView, PositionView } from "./types";
@@ -21,23 +23,39 @@ export function maskAccountNumber(value: string | null | undefined): string {
   return v ? `••••${v.slice(-4)}` : "••••";
 }
 
-export function normalizeAccount(
-  account: Account,
+/** Connection id -> institution name ("Robinhood"), for labelling accounts. */
+export function institutionNames(connections: BrokerageAuthorization[] | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const c of connections ?? []) {
+    const name = c.brokerage?.display_name?.trim() || c.brokerage?.name?.trim() || c.name?.trim();
+    if (c.id && name) out.set(c.id, name);
+  }
+  return out;
+}
+
+/**
+ * Investment accounts only: the other kinds listAllUserAccounts can return
+ * (bank deposits, lines of credit, annuities) hold no positions.
+ */
+export const isInvestmentAccount = (a: ConnectionAccount): a is InvestmentAccount => a.kind === "investment";
+
+/** An account from listAllUserAccounts (the replacement for the deprecated listUserAccounts). */
+export function normalizeInvestmentAccount(
+  account: InvestmentAccount,
+  institution: string,
   balances?: Balance[] | null
 ): AccountView {
   const balance = balances?.[0];
-  const syncStatus = account.sync_status?.holdings;
-
   return {
     id: account.id,
-    name: account.name?.trim() || account.institution_name,
-    institution: account.institution_name,
-    maskedNumber: maskAccountNumber(account.number),
-    totalValue: num(account.balance?.total?.amount),
+    name: account.display_name?.trim() || institution,
+    institution,
+    maskedNumber: maskAccountNumber(account.masked_account_number),
+    totalValue: num(account.net_value?.amount),
     cash: num(balance?.cash),
-    currency: account.balance?.total?.currency ?? balance?.currency?.code ?? null,
-    holdingsSyncedAt: syncStatus?.last_successful_sync ?? null,
-    initialSyncCompleted: syncStatus?.initial_sync_completed ?? null,
+    currency: account.net_value?.currency ?? balance?.currency?.code ?? null,
+    holdingsSyncedAt: account.sync_status?.positions ?? null,
+    initialSyncCompleted: account.sync_status?.transactions?.initial_sync_completed ?? null,
   };
 }
 

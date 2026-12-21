@@ -7,6 +7,7 @@ import { forgetActivities } from "@/lib/snaptrade/activities";
 import { snaptradeClient } from "@/lib/snaptrade/client";
 import { deleteKey, MissingTableError, saveKey } from "@/lib/snaptrade/credentials";
 import { describeError, httpStatusOf } from "@/lib/snaptrade/errors";
+import { isInvestmentAccount } from "@/lib/snaptrade/normalize";
 import { forgetSnapshot } from "@/lib/snaptrade/snapshot";
 import { getCurrentUser } from "@/lib/supabase/server";
 
@@ -51,9 +52,9 @@ async function saveKeyUnsafe(formData: FormData): Promise<KeyState> {
 
   let accounts: number;
   try {
-    const call = snaptradeClient(parsed.data).accountInformation.listUserAccounts();
+    const call = snaptradeClient(parsed.data).accountInformation.listAllUserAccounts();
     const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), TEST_TIMEOUT_MS));
-    accounts = (await Promise.race([call, timeout])).data.length;
+    accounts = ((await Promise.race([call, timeout])).data.results ?? []).filter(isInvestmentAccount).length;
   } catch (err) {
     const status = httpStatusOf(err);
     return {

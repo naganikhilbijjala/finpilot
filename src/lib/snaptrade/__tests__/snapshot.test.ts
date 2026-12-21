@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const listUserAccounts = vi.fn();
+const listAccounts = vi.fn();
 const getAllAccountPositions = vi.fn();
 const getUserAccountBalance = vi.fn();
 // The signed-in user, as the access check would report them.
@@ -11,10 +11,16 @@ vi.mock("../access", () => ({
   requireBrokerage: async () => ({
     userId: currentUser,
     client: {
+      // listAllUserAccounts wraps the accounts in `results`.
       accountInformation: {
-        listUserAccounts,
+        listAllUserAccounts: async () => ({ data: { results: (await listAccounts()).data } }),
         getAllAccountPositions,
         getUserAccountBalance,
+      },
+      connections: {
+        listBrokerageAuthorizations: async () => ({
+          data: ["Fidelity", "Robinhood", "Schwab"].map((n) => ({ id: `conn-${n}`, brokerage: { display_name: n } })),
+        }),
       },
     },
   }),
@@ -22,13 +28,16 @@ vi.mock("../access", () => ({
 
 import { clearSnapshotCache, fetchSnapshot } from "../snapshot";
 
-const acct = (id: string, name: string) => ({
+// The listAllUserAccounts shape: the institution comes from the account's connection.
+const acct = (id: string, institution: string) => ({
+  kind: "investment",
   id,
-  name,
-  number: "000011112222",
-  institution_name: name,
-  balance: { total: { amount: 1, currency: "USD" } },
+  connection_id: `conn-${institution}`,
+  display_name: null,
+  masked_account_number: "****2222",
+  net_value: { amount: 1, currency: "USD" },
   sync_status: {},
+  is_paper: false,
 });
 
 const positions = {
@@ -58,7 +67,7 @@ describe("fetchSnapshot", () => {
   });
 
   it("reports a failing account without hiding the others", async () => {
-    listUserAccounts.mockResolvedValue({
+    listAccounts.mockResolvedValue({
       data: [acct("a", "Fidelity"), acct("b", "Robinhood")],
     });
     getAllAccountPositions.mockImplementation(async ({ accountId }) => {
@@ -84,7 +93,7 @@ describe("fetchSnapshot", () => {
   });
 
   it("still shows positions when only the balance call fails", async () => {
-    listUserAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
+    listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
     getAllAccountPositions.mockResolvedValue(positions);
     getUserAccountBalance.mockRejectedValue(sdkError());
 
@@ -95,34 +104,34 @@ describe("fetchSnapshot", () => {
   });
 
   it("serves a second call from cache instead of re-hitting SnapTrade", async () => {
-    listUserAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
+    listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
     getAllAccountPositions.mockResolvedValue(positions);
     getUserAccountBalance.mockResolvedValue({ data: [{ cash: 7 }] });
 
     const first = await fetchSnapshot();
     const second = await fetchSnapshot();
     expect(second).toBe(first);
-    expect(listUserAccounts).toHaveBeenCalledTimes(1);
+    expect(listAccounts).toHaveBeenCalledTimes(1);
   });
 
   it("throws when the account list cannot be fetched", async () => {
-    listUserAccounts.mockRejectedValue(new Error("down"));
+    listAccounts.mockRejectedValue(new Error("down"));
     await expect(fetchSnapshot()).rejects.toThrow("down");
   });
 
   it("shares one fetch between concurrent callers", async () => {
-    listUserAccounts.mockResolvedValue({ data: [acct("a", "Fidelity"), acct("b", "Robinhood")] });
+    listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity"), acct("b", "Robinhood")] });
     getAllAccountPositions.mockResolvedValue(positions);
     getUserAccountBalance.mockResolvedValue({ data: [{ cash: 7 }] });
 
     const results = await Promise.all(Array.from({ length: 6 }, () => fetchSnapshot()));
     expect(new Set(results).size).toBe(1);
-    expect(listUserAccounts).toHaveBeenCalledTimes(1);
+    expect(listAccounts).toHaveBeenCalledTimes(1);
     expect(getAllAccountPositions).toHaveBeenCalledTimes(2);
   });
 
   it("retries an account once when rate limited", async () => {
-    listUserAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
+    listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
     getAllAccountPositions.mockRejectedValueOnce(sdkError(429)).mockResolvedValue(positions);
     getUserAccountBalance.mockResolvedValue({ data: [{ cash: 7 }] });
 
@@ -135,7 +144,7 @@ describe("fetchSnapshot", () => {
   it("refetches a partial result sooner than a complete one", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      listUserAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
+      listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity")] });
       getAllAccountPositions.mockRejectedValue(sdkError(410));
       getUserAccountBalance.mockResolvedValue({ data: [] });
 
@@ -143,15 +152,15 @@ describe("fetchSnapshot", () => {
       vi.setSystemTime(Date.now() + 11_000);
       getAllAccountPositions.mockResolvedValue(positions);
       expect((await fetchSnapshot()).failures).toHaveLength(0);
-      expect(listUserAccounts).toHaveBeenCalledTimes(2);
+      expect(listAccounts).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
   });
 
   it("keeps each user's accounts apart", async () => {
-    listUserAccounts.mockResolvedValueOnce({ data: [acct("a", "Fidelity")] });
-    listUserAccounts.mockResolvedValueOnce({ data: [acct("z", "Schwab")] });
+    listAccounts.mockResolvedValueOnce({ data: [acct("a", "Fidelity")] });
+    listAccounts.mockResolvedValueOnce({ data: [acct("z", "Schwab")] });
     getAllAccountPositions.mockResolvedValue(positions);
     getUserAccountBalance.mockResolvedValue({ data: [] });
 
@@ -161,6 +170,18 @@ describe("fetchSnapshot", () => {
 
     expect(first.accounts.map((a) => a.account.id)).toEqual(["a"]);
     expect(second.accounts.map((a) => a.account.id)).toEqual(["z"]);
-    expect(listUserAccounts).toHaveBeenCalledTimes(2);
+    expect(listAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists investment accounts only, named by their connection", async () => {
+    listAccounts.mockResolvedValue({
+      data: [acct("a", "Robinhood"), { ...acct("bank", "Fidelity"), kind: "deposit" }],
+    });
+    getAllAccountPositions.mockResolvedValue(positions);
+    getUserAccountBalance.mockResolvedValue({ data: [] });
+
+    const snap = await fetchSnapshot();
+    expect(snap.accounts.map((a) => [a.account.id, a.account.institution])).toEqual([["a", "Robinhood"]]);
+    expect(getAllAccountPositions).toHaveBeenCalledTimes(1);
   });
 });
