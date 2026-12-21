@@ -6,8 +6,31 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Notice } from "@/components/ui/Notice";
 
+// The request itself can fail: the server timed out, or a new version of the
+// app was deployed while this page was open. Show that instead of crashing.
+const UNREACHABLE: KeyState = {
+  ok: false,
+  message: "Couldn't reach the server, or the app was just updated. Reload the page and try again.",
+};
+
+async function save(prev: KeyState | null, formData: FormData): Promise<KeyState> {
+  try {
+    return await saveBrokerageKey(prev, formData);
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
+async function remove(): Promise<KeyState> {
+  try {
+    return await removeBrokerageKey();
+  } catch {
+    return UNREACHABLE;
+  }
+}
+
 export function BrokerageKeyForm({ hasSavedKey }: { hasSavedKey: boolean }) {
-  const [state, action, pending] = useActionState<KeyState | null, FormData>(saveBrokerageKey, null);
+  const [state, action, pending] = useActionState<KeyState | null, FormData>(save, null);
   const [removed, setRemoved] = useState<KeyState | null>(null);
   const [removing, startRemove] = useTransition();
   const shown = removed ?? state;
@@ -38,7 +61,7 @@ export function BrokerageKeyForm({ hasSavedKey }: { hasSavedKey: boolean }) {
               loading={removing}
               onClick={() => {
                 if (!confirm("Remove your SnapTrade key from this app?")) return;
-                startRemove(async () => setRemoved(await removeBrokerageKey()));
+                startRemove(async () => setRemoved(await remove()));
               }}
             >
               Remove key

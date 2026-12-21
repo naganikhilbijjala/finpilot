@@ -39,7 +39,7 @@ function forgetCachedData(userId: string) {
  * user. The user id always comes from the session, never from the form. The
  * key is never logged or sent back to the browser.
  */
-export async function saveBrokerageKey(_prev: KeyState | null, formData: FormData): Promise<KeyState> {
+async function saveKeyUnsafe(formData: FormData): Promise<KeyState> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "You must be logged in" };
 
@@ -82,8 +82,7 @@ export async function saveBrokerageKey(_prev: KeyState | null, formData: FormDat
   };
 }
 
-/** Deletes the signed-in user's saved key and forgets their cached accounts. */
-export async function removeBrokerageKey(): Promise<KeyState> {
+async function removeKeyUnsafe(): Promise<KeyState> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "You must be logged in" };
   try {
@@ -94,4 +93,24 @@ export async function removeBrokerageKey(): Promise<KeyState> {
   }
   forgetCachedData(user.id);
   return { ok: true, message: "Removed. The app no longer has your key." };
+}
+
+/** Never throws: an unexpected failure comes back as a message, not a crashed page. */
+async function safely(label: string, run: () => Promise<KeyState>): Promise<KeyState> {
+  try {
+    return await run();
+  } catch (err) {
+    // The message only: never the error object, which could carry the submitted key.
+    console.error(`${label} failed:`, err instanceof Error ? err.message : "unknown error");
+    return { ok: false, message: "Something went wrong on the server. Try again in a minute." };
+  }
+}
+
+export async function saveBrokerageKey(_prev: KeyState | null, formData: FormData): Promise<KeyState> {
+  return safely("Saving a brokerage key", () => saveKeyUnsafe(formData));
+}
+
+/** Deletes the signed-in user's saved key and forgets their cached accounts. */
+export async function removeBrokerageKey(): Promise<KeyState> {
+  return safely("Removing a brokerage key", removeKeyUnsafe);
 }

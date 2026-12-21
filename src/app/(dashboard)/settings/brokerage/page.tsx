@@ -7,6 +7,8 @@ import { hasEncryptionKey } from "@/lib/crypto/sealed";
 import { getBrokerageAccess } from "@/lib/snaptrade/access";
 
 export const dynamic = "force-dynamic";
+// Saving checks the key with SnapTrade, which can take a few seconds.
+export const maxDuration = 30;
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
