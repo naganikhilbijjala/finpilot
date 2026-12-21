@@ -14,6 +14,7 @@ export function SignupForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,7 +40,8 @@ export function SignupForm() {
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/dashboard`,
+          // Must be listed in Supabase: Authentication > URL Configuration > Redirect URLs.
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
         },
       });
 
@@ -55,7 +57,11 @@ export function SignupForm() {
           return;
         }
 
-        // Successful signup - redirect to dashboard or show confirmation message
+        // Email confirmation on: there's no session until they click the link.
+        if (!data.session) {
+          setCheckEmail(true);
+          return;
+        }
         router.push("/dashboard");
         router.refresh();
       }
@@ -107,6 +113,14 @@ export function SignupForm() {
             required
             autoComplete="new-password"
           />
+
+          {checkEmail && (
+            <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+              <p className="text-sm text-emerald-800">
+                Check your email for a confirmation link. Clicking it signs you in.
+              </p>
+            </div>
+          )}
 
           {error && (
             <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3">
