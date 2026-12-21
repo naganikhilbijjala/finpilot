@@ -8,6 +8,7 @@ import { yearsBefore } from "./clone";
 import { findManager } from "./managers";
 import { buildReport, positionsToPrice, type ManagerReport, type Quarter } from "./report";
 import { buildCusipMap, resolveSecurity, type CusipMap } from "./securities";
+import { isFresh, readStoredReport, storeReport } from "./stored";
 import { infoTableFile, parseInfoTable, toPositions, type Position } from "./thirteenf";
 
 const HOUR = 60 * 60;
@@ -183,12 +184,31 @@ async function buildManagerReport(cik: number): Promise<ManagerReport> {
   return buildReport({ cik, filer, quarters, prices: histories, bench: bench.points });
 }
 
-const cachedReport = unstable_cache(buildManagerReport, ["investor-report-v2"], { revalidate: 12 * HOUR });
-const reports = memo<ManagerReport>(HOUR * 1000);
+// Built reports live in Supabase (investor_reports), which survives cold starts
+// and deploys. This memo only shares a build already in flight, and keeps the
+// last result briefly so a page and its API calls don't each read the table.
+const reports = memo<ManagerReport>(5 * 60 * 1000);
 
 export class UnknownManagerError extends Error {}
 
-export function loadManagerReport(cik: number): Promise<ManagerReport> {
+/** Builds from SEC filings and prices, then stores the result for everyone. */
+export function refreshManagerReport(cik: number): Promise<ManagerReport> {
+  return reports.get(`build:${cik}`, async () => {
+    const report = await buildManagerReport(cik);
+    await storeReport(report);
+    return report;
+  });
+}
+
+/**
+ * The stored report when it's fresh; otherwise a rebuild. With `acceptStale`,
+ * an old stored report is returned as is (the caller refreshes it separately).
+ */
+export function loadManagerReport(cik: number, { acceptStale = false } = {}): Promise<ManagerReport> {
   if (!findManager(cik)) return Promise.reject(new UnknownManagerError(`Unknown manager ${cik}`));
-  return reports.get(String(cik), () => cachedReport(cik));
+  return reports.get(`${cik}:${acceptStale}`, async () => {
+    const stored = await readStoredReport(cik);
+    if (stored && (acceptStale || isFresh(stored))) return stored;
+    return refreshManagerReport(cik);
+  });
 }

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { AutoRefresh } from "@/components/investors/AutoRefresh";
 import { ManagerDetail } from "@/components/investors/ManagerDetail";
 import { ArrowRightIcon } from "@/components/ui/Icons";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { loadManagerReport, StillBuildingError } from "@/lib/investors/load";
+import { loadManagerReport, refreshManagerReport, StillBuildingError } from "@/lib/investors/load";
+import { isFresh } from "@/lib/investors/stored";
 import { findManager } from "@/lib/investors/managers";
 import { loadOwnedTickers } from "@/lib/investors/owned";
 import type { ManagerReport } from "@/lib/investors/report";
@@ -24,7 +26,10 @@ interface Loaded {
 async function loadReport(cik: number): Promise<Loaded> {
   if (!hasSecAgent()) return { report: null, error: "Set SEC_USER_AGENT to read 13F filings" };
   try {
-    return { report: await loadManagerReport(cik), error: null };
+    // Show a stored report straight away, even an old one, and rebuild it after responding.
+    const report = await loadManagerReport(cik, { acceptStale: true });
+    if (!isFresh(report)) after(() => refreshManagerReport(cik).then(() => undefined, () => undefined));
+    return { report, error: null };
   } catch (err) {
     if (err instanceof StillBuildingError) return { report: null, error: null, building: true };
     console.error(`Investor report ${cik} failed:`, err);

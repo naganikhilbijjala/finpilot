@@ -13,7 +13,8 @@ import { pct, quarterLabel, shortDate } from "./format";
 type Status =
   | { state: "loading" }
   | { state: "waiting"; until: number }
-  | { state: "ok"; report: ManagerReport }
+  /** `refreshing`: an old stored report, shown while a newer one is built. */
+  | { state: "ok"; report: ManagerReport; refreshing?: boolean }
   | { state: "error"; message: string };
 type SortKey = "10" | "5" | "3" | "1" | "name";
 
@@ -67,9 +68,26 @@ function Returns({ report, years }: { report: ManagerReport | undefined; years: 
   );
 }
 
-export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned: Record<string, number> }) {
+export function InvestorsBoard({
+  managers,
+  owned,
+  stored,
+  stale,
+}: {
+  managers: Manager[];
+  owned: Record<string, number>;
+  /** Reports saved in the database, shown immediately. */
+  stored: Record<number, ManagerReport>;
+  /** CIKs whose stored report is old: shown, then replaced once rebuilt. */
+  stale: number[];
+}) {
   const [status, setStatus] = useState<Record<number, Status>>(() =>
-    Object.fromEntries(managers.map((m) => [m.cik, { state: "loading" } as Status]))
+    Object.fromEntries(
+      managers.map((m): [number, Status] => {
+        const report = stored[m.cik];
+        return [m.cik, report ? { state: "ok", report, refreshing: stale.includes(m.cik) } : { state: "loading" }];
+      })
+    )
   );
   const [sort, setSort] = useState<SortKey>("5");
   const [onlyAhead, setOnlyAhead] = useState(false);
@@ -79,7 +97,15 @@ export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned
 
   useEffect(() => {
     let cancelled = false;
-    const queue = [...managers];
+    // Only what the database couldn't answer: managers never built, then old reports.
+    const queue = [
+      ...managers.filter((m) => !stored[m.cik]),
+      ...managers.filter((m) => stored[m.cik] && stale.includes(m.cik)),
+    ];
+    const keepOld = (cik: number) => {
+      const report = stored[cik];
+      return report ? ({ state: "ok", report } as Status) : null;
+    };
     const worker = async () => {
       for (let m = queue.shift(); m; m = queue.shift()) {
         const cik = m.cik;
@@ -88,11 +114,12 @@ export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned
           next = {
             state: "ok",
             report: await fetchReport(cik, (until) => {
-              if (!cancelled) setStatus((s) => ({ ...s, [cik]: { state: "waiting", until } }));
+              if (!cancelled && !stored[cik]) setStatus((s) => ({ ...s, [cik]: { state: "waiting", until } }));
             }),
           };
         } catch (err) {
-          next = { state: "error", message: err instanceof Error ? err.message : "Couldn't load" };
+          // A failed refresh keeps showing the older report rather than an error.
+          next = keepOld(cik) ?? { state: "error", message: err instanceof Error ? err.message : "Couldn't load" };
         }
         if (!cancelled) setStatus((s) => ({ ...s, [cik]: next }));
       }
@@ -101,7 +128,7 @@ export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned
     return () => {
       cancelled = true;
     };
-  }, [managers]);
+  }, [managers, stored, stale]);
 
   const reportOf = (cik: number) => {
     const s = status[cik];
@@ -112,6 +139,10 @@ export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned
     return state === "ok" || state === "error";
   }).length;
   const waiting = managers.some((m) => status[m.cik]?.state === "waiting");
+  const refreshing = managers.filter((m) => {
+    const s = status[m.cik];
+    return s?.state === "ok" && s.refreshing;
+  }).length;
 
   const sorted = useMemo(() => {
     if (sort === "name") return [...managers].sort((a, b) => a.name.localeCompare(b.name));
@@ -165,7 +196,13 @@ export function InvestorsBoard({ managers, owned }: { managers: Manager[]; owned
             Loaded {loaded} of {managers.length}.{" "}
             {waiting
               ? "The SEC asked us to slow down, so the next manager will resume in about a minute (nothing is lost)."
-              : "The first visit of the day reads ten years of filings for each manager; after that it's instant."}
+              : "A manager's first report reads ten years of filings; after that it's saved and loads instantly."}
+          </p>
+        )}
+        {loaded === managers.length && refreshing > 0 && (
+          <p className="px-5 text-xs text-gray-500 sm:px-6">
+            Updating {refreshing} saved {refreshing === 1 ? "report" : "reports"} with the latest prices in the
+            background.
           </p>
         )}
         <div className="overflow-x-auto px-5 pb-5 sm:px-6">
