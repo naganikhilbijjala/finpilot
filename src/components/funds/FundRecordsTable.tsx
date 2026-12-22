@@ -44,6 +44,30 @@ function ReturnCell({ value, sp }: { value: number | null; sp: number | null }) 
   );
 }
 
+/** The longest average the fund has: 10 years, else 5, else 1. */
+function annualized(f: FundRecord, asOf: number): { value: number; period: Period; label: string } | null {
+  if (f.r10 !== null) return { value: f.r10, period: "r10", label: `10 yrs, ${asOf - 9}–${String(asOf).slice(2)}` };
+  if (f.r5 !== null) return { value: f.r5, period: "r5", label: `5 yrs, ${asOf - 4}–${String(asOf).slice(2)}` };
+  if (f.r1 !== null) return { value: f.r1, period: "r1", label: `1 yr, ${asOf}` };
+  return null;
+}
+
+/** One calendar year: green when the fund beat the S&P 500 that year, red when it lagged. */
+function YearCell({ value, sp, year }: { value: number | null; sp: number | undefined; year: number }) {
+  if (value === null) return <span className="text-xs text-gray-300">—</span>;
+  const gap = sp === undefined ? null : value - sp;
+  const tone =
+    gap === null || Math.abs(gap) < 0.0005 ? "text-gray-900" : gap > 0 ? "text-emerald-700" : "text-rose-700";
+  return (
+    <span
+      className={`num font-semibold ${tone}`}
+      title={gap === null ? undefined : `${year}: ${signedPct(gap)} vs the S&P 500 (${pct(sp!)})`}
+    >
+      {pct(value)}
+    </span>
+  );
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="rounded-xl border border-gray-200/80 bg-gray-50/60 p-4">
@@ -90,17 +114,19 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
   const filtered = pool.filter(
     (f) => (!mineOnly || owns(f)) && (!q || f.tickers.some((t) => t.startsWith(q)) || f.name.toUpperCase().includes(q)),
   );
+  const asOfYear = Number(data.asOf.slice(0, 4));
+  const years = data.calendarYears;
   const { sorted, sort, toggle } = useSort(
     filtered,
     {
       fund: (f) => f.name,
       fee: (f) => f.fee,
-      r1: (f) => f.r1,
-      r5: (f) => f.r5,
-      r10: (f) => f.r10,
+      // Longer records rank ahead of shorter ones, so a lucky single year can't top a decade.
+      ann: (f) => (f.r10 !== null ? 200 + f.r10 : f.r5 !== null ? 100 + f.r5 : f.r1),
+      ...Object.fromEntries(years.map((y, i) => [`y${y}`, (f: FundRecord) => f.annual[i]])),
       beat: (f) => (f.years >= 5 ? f.beat / f.years : null),
     },
-    { key: "r10", dir: "desc" },
+    { key: "ann", dir: "desc" },
   );
 
   const share = (period: Period) => {
@@ -159,9 +185,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
       <Card
         flush
         title="Every fund's record"
-        subtitle={`Average yearly return after fees to ${data.asOf}, from each fund's prospectus. Badges show the gap to the S&P 500 (${pct(
-          sp.r1 ?? 0,
-        )} over 1 year, ${pct(sp.r5 ?? 0)}/yr over 5, ${pct(sp.r10 ?? 0)}/yr over 10).`}
+        subtitle={`Return after fees in each calendar year, green when the fund beat the S&P 500 that year and red when it lagged, from each fund's prospectus. "Per year" is the average yearly return over the fund's longest period, up to 10 years to ${data.asOf}; its badge is the gap to the S&P 500 over the same years.`}
         action={
           <input
             type="search"
@@ -189,7 +213,8 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
           )}
           <span className="text-xs text-gray-500">{filtered.length.toLocaleString()} funds</span>
         </div>
-        <div className="overflow-x-auto px-5 pb-5 sm:px-6">
+        {/* No side padding here: the pinned fund column carries it, so nothing shows beside it when scrolled. */}
+        <div className="overflow-x-auto pb-5">
           <table className="min-w-full text-sm">
             <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
               <tr>
@@ -199,7 +224,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                   firstDir="asc"
                   sort={sort}
                   onSort={toggle}
-                  className="py-2 pr-3"
+                  className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 bg-white py-2"
                 />
                 <SortableTh
                   label="Fee"
@@ -209,23 +234,57 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                   onSort={toggle}
                   className="px-3 py-2 text-right"
                 />
-                <SortableTh label="1 year" sortKey="r1" sort={sort} onSort={toggle} className="px-3 py-2" />
-                <SortableTh label="5 years" sortKey="r5" sort={sort} onSort={toggle} className="px-3 py-2" />
-                <SortableTh label="10 years" sortKey="r10" sort={sort} onSort={toggle} className="px-3 py-2" />
+                <SortableTh
+                  label="Per year"
+                  sortKey="ann"
+                  title="Average yearly return over the fund's longest period, up to 10 years"
+                  sort={sort}
+                  onSort={toggle}
+                  className="px-3 py-2"
+                />
+                {years.map((y) => (
+                  <SortableTh
+                    key={y}
+                    label={String(y)}
+                    sortKey={`y${y}`}
+                    sort={sort}
+                    onSort={toggle}
+                    className="px-3 py-2 text-right"
+                  />
+                ))}
                 <SortableTh
                   label="Years ahead"
                   sortKey="beat"
                   title="Calendar years the fund beat the S&P 500, out of those in its prospectus"
                   sort={sort}
                   onSort={toggle}
-                  className="py-2 pl-3"
+                  className="py-2 pl-3 pr-5 sm:pr-6"
                 />
               </tr>
             </thead>
             <tbody>
+              <tr className="border-t border-gray-100 bg-gray-50/80 align-top">
+                <td className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 bg-gray-50 py-3">
+                  <div className="font-semibold text-gray-900">S&amp;P 500</div>
+                  <div className="text-xs text-gray-500">The yardstick, dividends included</div>
+                </td>
+                <td className="px-3 py-3" />
+                <td className="px-3 py-3">
+                  <div className="num font-semibold text-gray-900">{pct(sp.r10 ?? 0)}</div>
+                  <div className="text-[11px] text-gray-500">
+                    10 yrs, {asOfYear - 9}–{String(asOfYear).slice(2)}
+                  </div>
+                </td>
+                {years.map((y) => (
+                  <td key={y} className="num px-3 py-3 text-right font-semibold text-gray-700">
+                    {data.sp500Years[y] === undefined ? "—" : pct(data.sp500Years[y])}
+                  </td>
+                ))}
+                <td className="py-3 pl-3 pr-5 sm:pr-6" />
+              </tr>
               {sorted.slice(0, shown).map((f) => (
                 <tr key={f.id} className={`border-t border-gray-100 align-top ${owns(f) ? "bg-primary-50/40" : ""}`}>
-                  <td className="py-3 pr-3">
+                  <td className={`sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 py-3 ${owns(f) ? "bg-[#f7f8fe]" : "bg-white"}`}>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-gray-900">{f.ticker}</span>
                       {owns(f) && (
@@ -239,7 +298,10 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                         </span>
                       )}
                     </div>
-                    <div className="max-w-[20rem] truncate text-xs text-gray-500" title={f.tickers.join(", ")}>
+                    <div
+                      className="max-w-[11rem] truncate text-xs text-gray-500 sm:max-w-[20rem]"
+                      title={f.tickers.join(", ")}
+                    >
                       {f.name}
                       {f.tickers.length > 1 &&
                         ` · also ${f.tickers
@@ -251,15 +313,23 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                   </td>
                   <td className="num px-3 py-3 text-right text-gray-700">{f.fee === null ? "—" : feePct(f.fee)}</td>
                   <td className="px-3 py-3">
-                    <ReturnCell value={f.r1} sp={sp.r1} />
+                    {(() => {
+                      const a = annualized(f, asOfYear);
+                      if (!a) return <span className="text-xs text-gray-400">—</span>;
+                      return (
+                        <>
+                          <ReturnCell value={a.value} sp={sp[a.period]} />
+                          <div className="whitespace-nowrap text-[11px] text-gray-500">{a.label}</div>
+                        </>
+                      );
+                    })()}
                   </td>
-                  <td className="px-3 py-3">
-                    <ReturnCell value={f.r5} sp={sp.r5} />
-                  </td>
-                  <td className="px-3 py-3">
-                    <ReturnCell value={f.r10} sp={sp.r10} />
-                  </td>
-                  <td className="num py-3 pl-3 text-gray-700">
+                  {years.map((y, i) => (
+                    <td key={y} className="px-3 py-3 text-right">
+                      <YearCell value={f.annual[i]} sp={data.sp500Years[y]} year={y} />
+                    </td>
+                  ))}
+                  <td className="num whitespace-nowrap py-3 pl-3 pr-5 text-gray-700 sm:pr-6">
                     {f.years > 0 ? (
                       <>
                         <span className="font-semibold text-gray-900">{f.beat}</span> of {f.years}

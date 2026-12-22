@@ -42,6 +42,11 @@ export interface FundRecord {
   r1: number | null;
   r5: number | null;
   r10: number | null;
+  /**
+   * Return in each calendar year, newest first, matching FundRecordsFile.calendarYears;
+   * null for years before the fund started (or missing from its prospectus).
+   */
+  annual: (number | null)[];
   /** Calendar years in the bar chart, and how many of them beat the S&P 500. */
   years: number;
   beat: number;
@@ -55,6 +60,8 @@ export interface FundRecordsFile {
   sources: string[];
   sp500: { r1: number | null; r5: number | null; r10: number | null };
   sp500Years: Record<string, number>;
+  /** The years of FundRecord.annual, newest first. */
+  calendarYears: number[];
   funds: FundRecord[];
 }
 
@@ -75,6 +82,9 @@ export const SP500_CALENDAR: Record<number, number> = {
   2024: 0.2502,
   2025: 0.1788,
 };
+
+/** The ten calendar years shown for each fund, newest first. */
+export const calendarYearsTo = (year: number) => Array.from({ length: 10 }, (_, i) => year - i);
 
 export function parseDims(otherdims: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -229,6 +239,11 @@ export class RiskReturnBuilder {
               .map((x) => this.classes.get(x.classId)?.annual)
               .filter((a): a is NonNullable<typeof a> => Boolean(a))
               .sort((a, b) => b.byYear.size - a.byYear.size)[0];
+      const calendar = calendarYearsTo(Number(this.asOf.slice(0, 4)));
+      const annualList = calendar.map((y) => {
+        const v = annual?.byYear.get(y);
+        return v === undefined ? null : Math.round(v * 10000) / 10000;
+      });
       let years = 0;
       let beat = 0;
       for (const [year, v] of annual?.byYear ?? []) {
@@ -248,6 +263,7 @@ export class RiskReturnBuilder {
         r1: r.r1,
         r5: r.r5,
         r10: r.r10,
+        annual: annualList,
         years,
         beat,
         leveraged: isLeveraged(c.seriesName),

@@ -14,7 +14,13 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { RiskReturnBuilder, SP500_CALENDAR, type ClassInfo, type NumRow } from "../src/lib/funds/riskReturn";
+import {
+  calendarYearsTo,
+  RiskReturnBuilder,
+  SP500_CALENDAR,
+  type ClassInfo,
+  type NumRow,
+} from "../src/lib/funds/riskReturn";
 
 const UA = process.env.SEC_USER_AGENT?.trim();
 if (!UA) throw new Error('Set SEC_USER_AGENT, e.g. "finpilot you@example.com"');
@@ -155,6 +161,7 @@ async function main() {
     sources: sets.map((s) => path.basename(s)),
     sp500,
     sp500Years: Object.fromEntries(Object.entries(SP500_CALENDAR).filter(([y]) => Number(y) <= YEAR)),
+    calendarYears: calendarYearsTo(YEAR),
     funds,
   };
   const target = path.join(process.cwd(), "src/data/fundRecords.json");

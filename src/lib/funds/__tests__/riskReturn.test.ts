@@ -64,6 +64,8 @@ describe("RiskReturnBuilder", () => {
     expect(fund.r1).toBe(0.25);
     // 2023: 30% vs 26.29% (beat); 2024: 20% vs 25.02%; 2025: 25% vs 17.88% (beat).
     expect(fund).toMatchObject({ years: 3, beat: 2 });
+    // Each calendar year, newest first, ten slots; years before the record are null.
+    expect(fund.annual).toEqual([0.25, 0.2, 0.3, null, null, null, null, null, null, null]);
   });
 
   it("shows the share class with the longest record, then the cheapest", () => {
