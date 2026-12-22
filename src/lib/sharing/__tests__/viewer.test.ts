@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = {
   cookie: undefined as string | undefined,
   user: null as { id: string; email: string } | null,
-  shares: new Map<string, { userId: string; email: string; sharedAt: string }>(),
+  /** owner id -> emails they share with */
+  grants: new Map<string, string[]>(),
 };
 
 vi.mock("server-only", () => ({}));
@@ -13,7 +14,12 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (state.cookie ? { value: state.cookie } : undefined) }),
 }));
 vi.mock("@/lib/supabase/server", () => ({ getCurrentUser: async () => state.user }));
-vi.mock("../store", () => ({ getShare: async (id: string) => state.shares.get(id) ?? null }));
+vi.mock("../store", () => ({
+  findShare: async (owner: string, viewer: string) =>
+    state.grants.get(owner)?.includes(viewer.toLowerCase())
+      ? { userId: owner, email: `${owner}@example.com`, sharedAt: "2026-12-22" }
+      : null,
+}));
 
 const { getViewingAs } = await import("../viewer");
 
@@ -23,20 +29,26 @@ const OTHER = { id: "00000000-0000-4000-8000-000000000003", email: "other@exampl
 
 describe("getViewingAs", () => {
   beforeEach(() => {
-    process.env.OWNER_EMAIL = ADMIN.email;
     state.cookie = undefined;
     state.user = ADMIN;
-    state.shares = new Map([[FRIEND.id, { userId: FRIEND.id, email: FRIEND.email, sharedAt: "2026-12-22" }]]);
+    state.grants = new Map([[FRIEND.id, [ADMIN.email]]]);
   });
 
-  it("lets the admin view a portfolio that is shared", async () => {
+  it("lets someone view a portfolio shared with their email", async () => {
     state.cookie = FRIEND.id;
-    expect((await getViewingAs())?.email).toBe(FRIEND.email);
+    expect((await getViewingAs())?.userId).toBe(FRIEND.id);
+  });
+
+  it("works both ways once each person shares", async () => {
+    state.grants.set(ADMIN.id, [FRIEND.email]);
+    state.user = FRIEND;
+    state.cookie = ADMIN.id;
+    expect((await getViewingAs())?.userId).toBe(ADMIN.id);
   });
 
   it("ends as soon as the person stops sharing", async () => {
     state.cookie = FRIEND.id;
-    state.shares.clear();
+    state.grants.clear();
     expect(await getViewingAs()).toBeNull();
   });
 
@@ -45,22 +57,22 @@ describe("getViewingAs", () => {
     expect(await getViewingAs()).toBeNull();
   });
 
-  it("gives a non-admin nothing, even with the cookie set", async () => {
+  it("gives someone it isn't shared with nothing, even with the cookie set", async () => {
     state.user = OTHER;
     state.cookie = FRIEND.id;
     expect(await getViewingAs()).toBeNull();
   });
 
-  it("gives nothing when signed out, when the admin isn't configured, or for a malformed cookie", async () => {
+  it("gives nothing when signed out, for your own id, or for a malformed cookie", async () => {
     state.cookie = FRIEND.id;
     state.user = null;
     expect(await getViewingAs()).toBeNull();
 
     state.user = ADMIN;
-    delete process.env.OWNER_EMAIL;
+    state.cookie = ADMIN.id;
+    state.grants.set(ADMIN.id, [ADMIN.email]);
     expect(await getViewingAs()).toBeNull();
 
-    process.env.OWNER_EMAIL = ADMIN.email;
     state.cookie = "not-a-uuid";
     expect(await getViewingAs()).toBeNull();
   });

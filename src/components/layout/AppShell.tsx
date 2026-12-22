@@ -28,12 +28,11 @@ import { NavLinks, type NavSection } from "./NavLinks";
 
 interface NavOptions {
   brokerage: boolean;
-  admin: boolean;
   /** Viewing someone's shared portfolio: only pages that read their data. */
   viewing: boolean;
 }
 
-function buildSections({ brokerage, admin, viewing }: NavOptions): NavSection[] {
+function buildSections({ brokerage, viewing }: NavOptions): NavSection[] {
   const sections: NavSection[] = [{ items: [{ href: "/dashboard", label: "Dashboard", icon: <HomeIcon /> }] }];
   if (!brokerage) {
     if (!viewing) {
@@ -82,9 +81,8 @@ function buildSections({ brokerage, admin, viewing }: NavOptions): NavSection[] 
   }
   sections.push({
     items: [
-      admin
-        ? { href: "/admin/shared", label: "Shared portfolios", icon: <UsersIcon /> }
-        : { href: "/settings/sharing", label: "Sharing", icon: <UsersIcon /> },
+      { href: "/shared", label: "Shared with me", icon: <UsersIcon /> },
+      ...(viewing ? [] : [{ href: "/settings/sharing", label: "Sharing", icon: <UsersIcon /> }]),
       { href: "/install", label: "Get the app", icon: <PhoneIcon /> },
     ],
   });
@@ -129,21 +127,17 @@ export function AppShell({
   email,
   brokerage,
   signOut,
-  admin = false,
   viewingEmail = null,
   children,
 }: {
   email: string;
   brokerage: boolean;
   signOut: () => Promise<void>;
-  admin?: boolean;
   /** Set while the admin views someone's shared portfolio. */
   viewingEmail?: string | null;
   children: ReactNode;
 }) {
-  const sidebar = (
-    <SidebarBody email={email} signOut={signOut} nav={{ brokerage, admin, viewing: viewingEmail !== null }} />
-  );
+  const sidebar = <SidebarBody email={email} signOut={signOut} nav={{ brokerage, viewing: viewingEmail !== null }} />;
 
   return (
     <div

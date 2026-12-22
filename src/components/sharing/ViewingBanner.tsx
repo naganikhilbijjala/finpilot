@@ -1,6 +1,6 @@
-import { exitSharedPortfolio } from "@/app/(dashboard)/admin/shared/actions";
+import { exitSharedPortfolio } from "@/app/(dashboard)/shared/actions";
 
-/** Pinned to the top while the admin views someone's shared portfolio, so it's never mistaken for their own. */
+/** Pinned to the top while viewing someone's shared portfolio, so it's never mistaken for their own. */
 export function ViewingBanner({ email }: { email: string }) {
   return (
     <div

@@ -6,7 +6,6 @@ import { UniverseProvider } from "@/components/screener/UniverseProvider";
 import { getCustomStocks } from "@/lib/screener/custom";
 import { getViewingAs } from "@/lib/sharing/viewer";
 import { hasBrokerage } from "@/lib/snaptrade/access";
-import { isOwnerEmail } from "@/lib/snaptrade/owner";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { signOut } from "./actions";
 
@@ -27,7 +26,6 @@ export default async function DashboardLayout({
         email={email}
         brokerage={brokerage}
         signOut={signOut}
-        admin={isOwnerEmail(user.email)}
         viewingEmail={viewing?.email ?? null}
       >
         {children}

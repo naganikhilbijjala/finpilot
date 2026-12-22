@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
       { source: "/portfolio", destination: "/portfolio/add", permanent: false },
       { source: "/home", destination: "/dashboard", permanent: false },
       { source: "/app", destination: "/dashboard", permanent: false },
+      { source: "/admin/shared", destination: "/shared", permanent: false },
     ];
   },
   experimental: {
