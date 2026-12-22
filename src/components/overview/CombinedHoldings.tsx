@@ -6,8 +6,7 @@ import { SortableTh, useSort } from "@/components/ui/SortableHeader";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 import type { Overview } from "@/lib/snaptrade/aggregate";
 
-const pnlColor = (v: number | null) =>
-  v === null ? "text-gray-500" : v >= 0 ? "text-emerald-600" : "text-rose-600";
+const pnlColor = (v: number | null) => (v === null ? "text-gray-500" : v >= 0 ? "text-emerald-600" : "text-rose-600");
 
 export function CombinedHoldings({
   o,
@@ -18,7 +17,11 @@ export function CombinedHoldings({
   limit?: number;
 }) {
   const shown = (limit ? o.holdings.slice(0, limit) : o.holdings).map((h, rank) => ({ h, rank }));
-  const { sorted: rows, sort, toggle } = useSort(shown, {
+  const {
+    sorted: rows,
+    sort,
+    toggle,
+  } = useSort(shown, {
     holding: (r) => r.h.ticker,
     value: (r) => r.h.marketValue,
     share: (r) => r.h.shareOfInvested,
@@ -46,15 +49,31 @@ export function CombinedHoldings({
         <table className="min-w-full text-sm">
           <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
             <tr>
-              <SortableTh label="Holding" sortKey="holding" firstDir="asc" sort={sort} onSort={toggle} className="py-2 pr-3" />
+              <SortableTh
+                label="Holding"
+                sortKey="holding"
+                firstDir="asc"
+                sort={sort}
+                onSort={toggle}
+                className="py-2 pr-3"
+              />
               <SortableTh label="Value" sortKey="value" sort={sort} onSort={toggle} className="px-3 py-2 text-right" />
               <SortableTh label="Share" sortKey="share" sort={sort} onSort={toggle} className="w-44 px-3 py-2" />
-              <SortableTh label="Unrealized" sortKey="unrealized" sort={sort} onSort={toggle} className="py-2 pl-3 text-right" />
+              <SortableTh
+                label="Unrealized"
+                sortKey="unrealized"
+                sort={sort}
+                onSort={toggle}
+                className="py-2 pl-3 text-right"
+              />
             </tr>
           </thead>
           <tbody>
             {rows.map(({ h, rank }) => (
-              <tr key={h.ticker} className="border-t border-gray-100 align-middle transition-colors hover:bg-gray-50/70">
+              <tr
+                key={h.ticker}
+                className="border-t border-gray-100 align-middle transition-colors hover:bg-gray-50/70"
+              >
                 <td className="py-3 pr-3">
                   <div className="flex items-center gap-3">
                     <span
@@ -75,9 +94,7 @@ export function CombinedHoldings({
                     </div>
                   </div>
                 </td>
-                <td className="num px-3 py-3 text-right font-medium">
-                  {formatMoney(h.marketValue, o.currency)}
-                </td>
+                <td className="num px-3 py-3 text-right font-medium">{formatMoney(h.marketValue, o.currency)}</td>
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
@@ -86,9 +103,7 @@ export function CombinedHoldings({
                         style={{ width: `${Math.min(100, h.shareOfInvested)}%` }}
                       />
                     </div>
-                    <span className="num w-12 text-right text-xs text-gray-600">
-                      {h.shareOfInvested.toFixed(1)}%
-                    </span>
+                    <span className="num w-12 text-right text-xs text-gray-600">{h.shareOfInvested.toFixed(1)}%</span>
                   </div>
                 </td>
                 <td className={`num py-3 pl-3 text-right ${pnlColor(h.unrealizedPnl)}`}>

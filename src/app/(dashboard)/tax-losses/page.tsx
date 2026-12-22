@@ -32,12 +32,12 @@ export default async function TaxLossesPage() {
       const snapshot = await fetchSnapshot();
       // Every account counts for the wash-sale check, retirement accounts included.
       const inputs: AccountInput[] = await Promise.all(
-        snapshot.accounts.map(async ({ account, positions }) => {
+        snapshot.accounts.map(async ({ account, positions, options }) => {
           const activities = await fetchActivities(account.id).catch(() => {
             missingHistory.push(account.name);
             return [];
           });
-          return { account, positions, activities };
+          return { account, positions, options, activities };
         }),
       );
       scan = scanForLosses(inputs, today);
@@ -82,6 +82,8 @@ export default async function TaxLossesPage() {
               Wash-sale rule: buying the same stock or fund (or one that&apos;s substantially identical) within 30 days
               before or after the sale, in any account, defers the loss. Turn off recurring buys and dividend
               reinvestment for anything you sell. To stay invested, buy something different, such as a broad index fund.
+              Options count too: buying calls on a stock you just sold at a loss, or reopening an option contract you
+              closed at a loss, can trigger it.
             </p>
             <p>
               Lots are matched oldest first, which is most brokers&apos; default; &ldquo;unknown&rdquo; means the

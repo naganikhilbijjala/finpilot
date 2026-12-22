@@ -2,7 +2,8 @@
 // you paid, how much of each loss is short or long term, and whether a recent
 // purchase would trip the wash-sale rule. Plus a federal tax estimate.
 
-import type { AccountView, ActivityView, PositionView } from "@/lib/snaptrade/types";
+import { optionHistories, optionLabel } from "@/lib/options/history";
+import type { AccountView, ActivityView, OptionPositionView, PositionView } from "@/lib/snaptrade/types";
 import { fifoLots, isLongTerm, reconcileLots } from "./lots";
 
 /** Account types where gains and losses aren't taxed year by year. */
@@ -22,13 +23,18 @@ export interface RecentBuy {
   accountName: string;
   units: number;
   sheltered: boolean;
+  /** Set when the purchase was an option, e.g. "NVDA $150 Call" (buying calls can also trigger the rule). */
+  what?: string;
 }
 
 export interface HarvestCandidate {
   accountId: string;
   accountName: string;
+  /** Stock ticker, or the option contract's label ("NVDA $150 Call · Jan 16, 2026"). */
   ticker: string;
+  kind: "stock" | "option";
   description: string | null;
+  /** Shares, or contracts for options (negative when written). */
   units: number;
   value: number;
   costBasis: number;
@@ -60,6 +66,7 @@ export interface HarvestScan {
 export interface AccountInput {
   account: AccountView;
   positions: PositionView[];
+  options?: OptionPositionView[];
   activities: ActivityView[];
 }
 
@@ -74,19 +81,82 @@ export function scanForLosses(accounts: AccountInput[], today: string): HarvestS
 
   // Every recent purchase, across all accounts, for wash-sale checks.
   const recent = new Map<string, RecentBuy[]>();
+  const add = (key: string, buy: RecentBuy) => recent.set(key, [...(recent.get(key) ?? []), buy]);
   for (const { account, activities } of accounts) {
     for (const a of activities) {
       const date = a.date.slice(0, 10);
+      if (a.option) {
+        // Bought options: the same contract, and calls also count against their stock.
+        const bought = a.option.action ? a.option.action.startsWith("BUY") : a.type === "BUY";
+        if (!bought || date < windowStart || date > today) continue;
+        const buy = {
+          date,
+          accountName: account.name,
+          units: Math.abs(a.units ?? 0),
+          sheltered: isTaxSheltered(account),
+          what: optionLabel(a.option).split(" · ")[0],
+        };
+        add(a.option.symbol, buy);
+        if (a.option.optionType === "CALL" && a.option.underlying) add(a.option.underlying, buy);
+        continue;
+      }
       if ((a.type !== "BUY" && a.type !== "REI") || !a.ticker || a.isOption || date < windowStart || date > today)
         continue;
-      const list = recent.get(a.ticker) ?? [];
-      list.push({ date, accountName: account.name, units: Math.abs(a.units ?? 0), sheltered: isTaxSheltered(account) });
-      recent.set(a.ticker, list);
+      add(a.ticker, {
+        date,
+        accountName: account.name,
+        units: Math.abs(a.units ?? 0),
+        sheltered: isTaxSheltered(account),
+      });
     }
   }
 
-  for (const { account, positions, activities } of accounts) {
+  for (const { account, positions, options, activities } of accounts) {
     if (isTaxSheltered(account)) continue;
+
+    // Closed option trades count too.
+    const optionHistory = optionHistories(activities);
+    for (const h of optionHistory.values()) {
+      if (h.unmatched) realized.complete = false;
+      for (const c of h.closes) if (c.date.startsWith(year)) realized[c.term] += c.gain;
+    }
+
+    // Open options worth less than paid (or costing more to buy back than the premium received).
+    for (const o of options ?? []) {
+      if (o.price === null || o.unrealizedPnl === null || o.marketValue === null || o.costBasis === null) continue;
+      if (o.unrealizedPnl > -MIN_LOSS) continue;
+      let shortTerm: number | null = null;
+      let longTerm: number | null = null;
+      let lotsAtGain = 0;
+      const open = optionHistory.get(o.symbol)?.open ?? [];
+      const held = open.reduce((s, l) => s + l.contracts, 0);
+      if (open.length > 0 && Math.abs(held - o.contracts) < 1e-6) {
+        shortTerm = 0;
+        longTerm = 0;
+        for (const lot of open) {
+          const pnl = lot.contracts * o.multiplier * o.price + lot.cash;
+          if (pnl > 0) lotsAtGain++;
+          // Written options are always short term.
+          if (lot.contracts > 0 && isLongTerm(lot.date, today)) longTerm += pnl;
+          else shortTerm += pnl;
+        }
+      }
+      candidates.push({
+        accountId: account.id,
+        accountName: account.name,
+        ticker: optionLabel(o),
+        kind: "option",
+        description: null,
+        units: o.contracts,
+        value: o.marketValue,
+        costBasis: o.costBasis,
+        loss: o.unrealizedPnl,
+        shortTerm,
+        longTerm,
+        lotsAtGain,
+        recentBuys: (recent.get(o.symbol) ?? []).sort((a, b) => b.date.localeCompare(a.date)),
+      });
+    }
 
     // Gains and losses already realized this year, from every ticker sold.
     const sold = new Set(activities.filter((a) => a.type === "SELL" && a.ticker && !a.isOption).map((a) => a.ticker!));
@@ -127,6 +197,7 @@ export function scanForLosses(accounts: AccountInput[], today: string): HarvestS
         accountId: account.id,
         accountName: account.name,
         ticker: p.ticker,
+        kind: "stock",
         description: p.description,
         units: p.units,
         value,

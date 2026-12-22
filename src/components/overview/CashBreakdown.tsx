@@ -9,12 +9,8 @@ export function CashBreakdown({ o }: { o: Overview }) {
       <div>
         <div className="flex items-end justify-between">
           <div>
-            <div className="num text-3xl font-semibold tracking-tight">
-              {o.cashPct.toFixed(1)}%
-            </div>
-            <div className="text-sm text-gray-500">
-              {formatMoney(o.cash, o.currency)} in cash or money market
-            </div>
+            <div className="num text-3xl font-semibold tracking-tight">{o.cashPct.toFixed(1)}%</div>
+            <div className="text-sm text-gray-500">{formatMoney(o.cash, o.currency)} in cash or money market</div>
           </div>
           <div className="text-right text-sm text-gray-500">
             <div className="num font-medium text-gray-900">{investedPct.toFixed(1)}%</div>
@@ -22,10 +18,7 @@ export function CashBreakdown({ o }: { o: Overview }) {
           </div>
         </div>
         <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-gray-100">
-          <div
-            className="rounded-l-full"
-            style={{ width: `${investedPct}%`, background: CHART.primary }}
-          />
+          <div className="rounded-l-full" style={{ width: `${investedPct}%`, background: CHART.primary }} />
           <div style={{ width: `${o.cashPct}%`, background: CHART.benchmark }} />
         </div>
         <div className="mt-2 flex gap-4 text-xs text-gray-600">

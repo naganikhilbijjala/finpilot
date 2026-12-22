@@ -39,7 +39,9 @@ export async function GainsRow({
         label="Realized gain"
         icon={<SparkIcon className="h-4 w-4" />}
         value={signed(r.realized)}
-        sub={`${signed(r.realizedThisYear)} in ${r.year}`}
+        sub={`${signed(r.realizedThisYear)} in ${r.year}${
+          r.optionsRealized !== 0 ? ` · options ${signed(r.optionsRealized)}` : ""
+        }`}
         tone={tone(r.realized)}
         href={`${base}#realized`}
         hrefLabel="See gains from sales"

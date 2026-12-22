@@ -13,8 +13,13 @@ const toneOf = (v: number) => (Math.abs(v) < 0.005 ? "text-gray-400" : v > 0 ? "
 const PAGE = 15;
 
 /** Gains from sales and dividends, per holding. */
-export function RealizedTable({ rows, year }: { rows: RealizedByTicker[]; year: string }) {
+type Filter = "all" | "stock" | "option";
+
+export function RealizedTable({ rows: allRows, year }: { rows: RealizedByTicker[]; year: string }) {
   const [shown, setShown] = useState(PAGE);
+  const [filter, setFilter] = useState<Filter>("all");
+  const hasOptions = allRows.some((r) => r.kind === "option");
+  const rows = filter === "all" ? allRows : allRows.filter((r) => r.kind === filter);
   const { sorted, sort, toggle } = useSort(rows, {
     ticker: (r) => r.ticker,
     realized: (r) => r.realized,
@@ -24,11 +29,38 @@ export function RealizedTable({ rows, year }: { rows: RealizedByTicker[]; year: 
     last: (r) => r.lastSale,
   });
 
-  if (rows.length === 0) {
+  if (allRows.length === 0) {
     return <p className="px-5 pb-5 text-sm text-gray-600 sm:px-6">No sales or dividends in your history yet.</p>;
   }
   return (
     <div className="overflow-x-auto px-5 pb-5 sm:px-6">
+      {hasOptions && (
+        <div className="mb-3 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-0.5 text-sm" role="tablist">
+          {(
+            [
+              ["all", "All"],
+              ["stock", "Stocks and funds"],
+              ["option", "Options"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={filter === key}
+              onClick={() => {
+                setFilter(key);
+                setShown(PAGE);
+              }}
+              className={`rounded-lg px-3 py-1.5 font-medium transition active:scale-95 ${
+                filter === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <table className="min-w-full text-sm">
         <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
           <tr>
@@ -42,6 +74,7 @@ export function RealizedTable({ rows, year }: { rows: RealizedByTicker[]; year: 
             />
             <SortableTh
               label="From sales"
+              title="Sales of shares, and closed option trades"
               sortKey="realized"
               sort={sort}
               onSort={toggle}
@@ -62,14 +95,29 @@ export function RealizedTable({ rows, year }: { rows: RealizedByTicker[]; year: 
               className="px-3 py-2 text-right"
             />
             <SortableTh label="Total" sortKey="total" sort={sort} onSort={toggle} className="px-3 py-2 text-right" />
-            <SortableTh label="Last sale" sortKey="last" sort={sort} onSort={toggle} className="py-2 pl-3 text-right" />
+            <SortableTh
+              label="Last sale"
+              title="Last sale or option close"
+              sortKey="last"
+              sort={sort}
+              onSort={toggle}
+              className="py-2 pl-3 text-right"
+            />
           </tr>
         </thead>
         <tbody>
           {sorted.slice(0, shown).map((r) => (
-            <tr key={r.ticker} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+            <tr
+              key={`${r.kind}:${r.ticker}`}
+              className="border-t border-gray-100 transition-colors hover:bg-gray-50/70"
+            >
               <td className="py-2.5 pr-3 font-semibold text-gray-900">
                 {r.ticker}
+                {r.kind === "option" && (
+                  <span className="ml-1.5 rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700">
+                    options · {r.closedTrades} closed
+                  </span>
+                )}
                 {r.unmatched && (
                   <span
                     className="ml-1.5 cursor-help text-xs font-normal text-amber-700"

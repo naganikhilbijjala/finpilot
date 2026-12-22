@@ -57,7 +57,7 @@ export function HarvestPlanner({
     account: (c) => c.accountName,
     value: (c) => c.value,
     loss: (c) => -c.loss,
-    pct: (c) => (c.costBasis > 0 ? -c.loss / c.costBasis : null),
+    pct: (c) => (c.costBasis !== 0 ? -c.loss / Math.abs(c.costBasis) : null),
     short: (c) => (c.shortTerm === null ? null : -c.shortTerm),
     long: (c) => (c.longTerm === null ? null : -c.longTerm),
   });
@@ -212,18 +212,32 @@ export function HarvestPlanner({
                         />
                       </td>
                       <td className="py-3 pr-3">
-                        <div className="font-semibold text-gray-900">{c.ticker}</div>
+                        <div className="font-semibold text-gray-900">
+                          {c.kind === "option" ? c.ticker.split(" · ")[0] : c.ticker}
+                        </div>
                         <div className="text-xs text-gray-500">
-                          {c.accountName} · {Number(c.units.toFixed(4))} shares
+                          {c.accountName} ·{" "}
+                          {c.kind === "option"
+                            ? `${Math.abs(c.units)} ${c.units < 0 ? "written" : ""} contract${Math.abs(c.units) === 1 ? "" : "s"}, expires ${c.ticker.split(" · ")[1] ?? ""}`.replace(
+                                "  ",
+                                " ",
+                              )
+                            : `${Number(c.units.toFixed(4))} shares`}
                         </div>
                       </td>
                       <td className="num px-3 py-3 text-right text-gray-700">
-                        {money(c.value)}
-                        <div className="text-xs text-gray-400">paid {money(c.costBasis)}</div>
+                        {money(Math.abs(c.value))}
+                        <div className="text-xs text-gray-400">
+                          {c.kind === "option" && c.units < 0
+                            ? `cost to close · received ${money(Math.abs(c.costBasis))}`
+                            : `paid ${money(c.costBasis)}`}
+                        </div>
                       </td>
                       <td className="num px-3 py-3 text-right font-semibold text-rose-700">
                         {money(c.loss)}
-                        <div className="text-xs font-normal">{((c.loss / c.costBasis) * 100).toFixed(0)}%</div>
+                        <div className="text-xs font-normal">
+                          {((c.loss / Math.abs(c.costBasis)) * 100).toFixed(0)}%
+                        </div>
                       </td>
                       <td className="num px-3 py-3 text-right text-gray-700">
                         {c.shortTerm === null ? (
@@ -242,10 +256,13 @@ export function HarvestPlanner({
                       <td className="max-w-[18rem] py-3 pl-3 text-xs">
                         {c.recentBuys.length > 0 ? (
                           <span className="text-amber-800">
-                            Bought {shortDate(c.recentBuys[0].date)} in {c.recentBuys[0].accountName}.{" "}
+                            Bought {c.recentBuys[0].what ? `${c.recentBuys[0].what} ` : ""}
+                            {shortDate(c.recentBuys[0].date)} in {c.recentBuys[0].accountName}.{" "}
                             {c.recentBuys[0].sheltered
                               ? "A purchase in a retirement account can cancel the loss for good; check before selling."
-                              : `Selling only older shares would defer part of the loss. Selling every share, including the new ones, and not buying back before ${rebuyAfter} generally avoids it.`}
+                              : c.kind === "option"
+                                ? `Closing only the older contracts would defer part of the loss. Closing all of them, and not reopening before ${rebuyAfter}, generally avoids it.`
+                                : `Selling only older shares would defer part of the loss. Selling every share, including the new ones, and not buying back before ${rebuyAfter} generally avoids it.`}
                           </span>
                         ) : (
                           <span className="text-gray-600">

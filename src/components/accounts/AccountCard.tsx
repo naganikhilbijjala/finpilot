@@ -1,5 +1,6 @@
 "use client";
 
+import { OptionsTable } from "@/components/overview/OptionsTable";
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
 import { SortableTh, useSort } from "@/components/ui/SortableHeader";
@@ -16,6 +17,7 @@ const pnlColor = (v: number | null) =>
 
 export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
   const { account, positions } = snapshot;
+  const options = snapshot.options ?? [];
   const { sorted, sort, toggle } = useSort(positions, {
     ticker: (p) => p.ticker,
     units: (p) => p.units,
@@ -25,8 +27,20 @@ export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
     share: (p) => accountSharePct(p, snapshot),
     unrealized: (p) => p.unrealizedPnl,
   });
-  const th = (label: string, key: string, className: string, firstDir?: "asc" | "desc") => (
-    <SortableTh label={label} sortKey={key} sort={sort} onSort={toggle} className={className} firstDir={firstDir} />
+  const th = (
+    label: string,
+    key: string,
+    className: string,
+    firstDir?: "asc" | "desc"
+  ) => (
+    <SortableTh
+      label={label}
+      sortKey={key}
+      sort={sort}
+      onSort={toggle}
+      className={className}
+      firstDir={firstDir}
+    />
   );
 
   return (
@@ -52,7 +66,9 @@ export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
       )}
 
       {positions.length === 0 ? (
-        <p className="text-sm text-gray-500">No positions.</p>
+        options.length === 0 && (
+          <p className="text-sm text-gray-500">No positions.</p>
+        )
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-gray-900">
@@ -113,13 +129,32 @@ export function AccountCard({ snapshot }: { snapshot: AccountSnapshot }) {
                       className={`py-3 pl-3 text-right ${pnlColor(p.unrealizedPnl)}`}
                     >
                       <div>{formatMoney(p.unrealizedPnl, p.currency)}</div>
-                      <div className="text-xs">{formatPercent(p.unrealizedPct)}</div>
+                      <div className="text-xs">
+                        {formatPercent(p.unrealizedPct)}
+                      </div>
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {options.length > 0 && (
+        <div className="mt-5 border-t border-gray-100 pt-4">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500">
+            Open options
+          </p>
+          <div className="-mx-5 sm:-mx-6">
+            <OptionsTable
+              options={options.map((o) => ({
+                ...o,
+                accountId: account.id,
+                accountName: account.name,
+              }))}
+            />
+          </div>
         </div>
       )}
     </Card>

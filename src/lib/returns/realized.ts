@@ -3,11 +3,16 @@
 // positions still held: together they're the total gain on your investing.
 
 import type { Split } from "@/lib/market/parse";
+import { optionHistories } from "@/lib/options/history";
 import { fifoLots } from "@/lib/tax/lots";
 import type { ActivityView } from "@/lib/snaptrade/types";
 
 export interface RealizedByTicker {
+  /** For options, the underlying stock (all its contracts together). */
   ticker: string;
+  kind: "stock" | "option";
+  /** Option positions closed (sold, bought back, expired, assigned or exercised), counted per matched opening trade. */
+  closedTrades: number;
   /** Sales proceeds minus the cost of the shares sold. */
   realized: number;
   realizedThisYear: number;
@@ -21,8 +26,11 @@ export interface RealizedByTicker {
 }
 
 export interface RealizedSummary {
+  /** Stocks and options together. */
   realized: number;
   realizedThisYear: number;
+  optionsRealized: number;
+  optionsRealizedThisYear: number;
   dividends: number;
   dividendsThisYear: number;
   rows: RealizedByTicker[];
@@ -48,11 +56,14 @@ export function summarizeRealized(
   isCash: (ticker: string) => boolean = () => false,
 ): RealizedSummary {
   const rows = new Map<string, RealizedByTicker>();
-  const row = (ticker: string) => {
-    let r = rows.get(ticker);
+  const row = (ticker: string, kind: RealizedByTicker["kind"] = "stock") => {
+    const key = `${kind}:${ticker}`;
+    let r = rows.get(key);
     if (!r) {
       r = {
         ticker,
+        kind,
+        closedTrades: 0,
         realized: 0,
         realizedThisYear: 0,
         dividends: 0,
@@ -61,7 +72,7 @@ export function summarizeRealized(
         lastSale: null,
         unmatched: false,
       };
-      rows.set(ticker, r);
+      rows.set(key, r);
     }
     return r;
   };
@@ -75,6 +86,17 @@ export function summarizeRealized(
         const r = row(a.ticker);
         r.dividends += a.amount;
         if (a.date.startsWith(year)) r.dividendsThisYear += a.amount;
+      }
+    }
+    for (const h of optionHistories(activities).values()) {
+      if (h.closes.length === 0 && !h.unmatched) continue;
+      const r = row(h.info.underlying ?? h.info.symbol, "option");
+      if (h.unmatched) r.unmatched = true;
+      for (const c of h.closes) {
+        r.realized += c.gain;
+        r.closedTrades++;
+        if (c.date.startsWith(year)) r.realizedThisYear += c.gain;
+        if (!r.lastSale || c.date > r.lastSale) r.lastSale = c.date;
       }
     }
     for (const ticker of sold) {
@@ -96,12 +118,15 @@ export function summarizeRealized(
   );
   const sum = (k: keyof Pick<RealizedByTicker, "realized" | "realizedThisYear" | "dividends" | "dividendsThisYear">) =>
     list.reduce((s, r) => s + r[k], 0);
+  const options = list.filter((r) => r.kind === "option");
   return {
     realized: sum("realized"),
     realizedThisYear: sum("realizedThisYear"),
+    optionsRealized: options.reduce((s, r) => s + r.realized, 0),
+    optionsRealizedThisYear: options.reduce((s, r) => s + r.realizedThisYear, 0),
     dividends: sum("dividends"),
     dividendsThisYear: sum("dividendsThisYear"),
     rows: list,
-    unmatched: list.filter((r) => r.unmatched).map((r) => r.ticker),
+    unmatched: list.filter((r) => r.unmatched).map((r) => (r.kind === "option" ? `${r.ticker} options` : r.ticker)),
   };
 }

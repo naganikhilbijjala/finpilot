@@ -9,6 +9,7 @@ import { AccountHealth } from "@/components/overview/AccountHealth";
 import { CashBreakdown } from "@/components/overview/CashBreakdown";
 import { CombinedHoldings } from "@/components/overview/CombinedHoldings";
 import { Movers } from "@/components/overview/Movers";
+import { OptionsTable } from "@/components/overview/OptionsTable";
 import { StatCards } from "@/components/overview/StatCards";
 import { Card } from "@/components/ui/Card";
 import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
@@ -114,6 +115,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           >
             <CombinedHoldings o={overview} />
           </Card>
+
+          {overview.options.length > 0 && (
+            <Card
+              id="options"
+              title="Open options"
+              subtitle={`${overview.options.length} contract position${overview.options.length === 1 ? "" : "s"}, soonest expiry first. Gains count once closed.`}
+              flush
+            >
+              <OptionsTable options={overview.options} />
+            </Card>
+          )}
 
           <Card id="movers" title="Gainers and losers" subtitle="Unrealized, since purchase">
             <Movers gainers={overview.gainers} losers={overview.losers} currency={overview.currency} />

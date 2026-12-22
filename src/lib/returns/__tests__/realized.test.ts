@@ -57,4 +57,48 @@ describe("summarizeRealized", () => {
     expect(s.unmatched).toEqual(["XYZ"]);
     expect(s.realized).toBe(0);
   });
+
+  it("adds closed option trades, grouped by underlying stock", () => {
+    const option = (
+      date: string,
+      type: string,
+      action: string | null,
+      units: number,
+      amount: number,
+    ): ActivityView => ({
+      ...act(date, type, "IGNORED", units, amount),
+      ticker: null,
+      isOption: true,
+      option: {
+        symbol: "NVDA  260116C00150000",
+        underlying: "NVDA",
+        optionType: "CALL",
+        strike: 150,
+        expiration: "2026-01-16",
+        multiplier: 100,
+        action,
+      },
+    });
+    const s = summarizeRealized(
+      [
+        {
+          activities: [
+            act("2025-01-02", "BUY", "NVDA", 10, -1000),
+            act("2026-02-02", "SELL", "NVDA", 10, 1500), // stock +500
+            option("2025-12-01", "BUY", "BUY_TO_OPEN", 1, -300),
+            option("2026-01-16", "OPTIONEXPIRATION", null, 1, 0), // option -300
+          ],
+        },
+      ],
+      new Map(),
+      "2026",
+    );
+    expect(s.realized).toBe(200);
+    expect(s.optionsRealized).toBe(-300);
+    expect(s.optionsRealizedThisYear).toBe(-300);
+    expect(s.rows.map((r) => [r.ticker, r.kind, r.realized])).toEqual([
+      ["NVDA", "stock", 500],
+      ["NVDA", "option", -300],
+    ]);
+  });
 });

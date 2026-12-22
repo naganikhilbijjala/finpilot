@@ -136,3 +136,64 @@ describe("tax estimate", () => {
     expect(estimateHarvest({ short: 0, long: 4000 }, { short: 0, long: -4000 }, 0.24).saved).toBeCloseTo(600);
   });
 });
+
+describe("scanForLosses with options", () => {
+  const info = {
+    symbol: "NVDA  260116C00150000",
+    underlying: "NVDA",
+    optionType: "CALL" as const,
+    strike: 150,
+    expiration: "2026-01-16",
+    multiplier: 100,
+  };
+  const opt = (date: string, type: string, action: string | null, units: number, amount: number): ActivityView => ({
+    ...act(date, type, "X", units, amount),
+    ticker: null,
+    isOption: true,
+    option: { ...info, action },
+  });
+
+  it("counts closed option trades this year and lists open options at a loss", () => {
+    const scan = scanForLosses(
+      [
+        {
+          account: account("t", "Robinhood Individual"),
+          positions: [],
+          options: [
+            {
+              ...info,
+              contracts: 2,
+              price: 1.5,
+              averageCost: 4,
+              marketValue: 300,
+              costBasis: 800,
+              unrealizedPnl: -500,
+              currency: "USD",
+            },
+          ],
+          activities: [
+            // Closed for a $200 gain this year.
+            {
+              ...opt("2026-03-01", "BUY", "BUY_TO_OPEN", 1, -100),
+              option: { ...info, symbol: "AAPL C", action: "BUY_TO_OPEN" },
+            },
+            {
+              ...opt("2026-04-01", "SELL", "SELL_TO_CLOSE", 1, 300),
+              option: { ...info, symbol: "AAPL C", action: "SELL_TO_CLOSE" },
+            },
+            // The open NVDA calls, bought this month.
+            opt("2026-12-01", "BUY", "BUY_TO_OPEN", 2, -800),
+          ],
+        },
+      ],
+      "2026-12-21",
+    );
+    expect(scan.realized.short).toBe(200);
+    expect(scan.candidates).toHaveLength(1);
+    const c = scan.candidates[0];
+    expect(c.kind).toBe("option");
+    expect(c.loss).toBe(-500);
+    expect(c.shortTerm).toBe(-500);
+    expect(c.recentBuys.map((b) => b.what)).toEqual(["NVDA $150 Call"]);
+  });
+});

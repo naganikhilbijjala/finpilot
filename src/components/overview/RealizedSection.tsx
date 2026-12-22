@@ -15,8 +15,9 @@ export async function RealizedSection({ viewKey }: { viewKey: string }) {
       <>
         <RealizedTable rows={r.rows} year={r.year} />
         <p className="px-5 pb-5 text-xs text-gray-500 sm:px-6">
-          Option trades aren&apos;t included. Your broker may match sales to purchases differently, so its tax forms are
-          the final word.
+          Options count when closed: sold, bought back, expired, assigned or exercised (assigned and exercised contracts
+          close at $0 here; for taxes their premium moves into the stock&apos;s cost instead). Your broker may match
+          sales to purchases differently, so its tax forms are the final word.
           {r.failures.length > 0 &&
             ` Left out (history unavailable): ${r.failures.map((f) => f.accountName).join(", ")}.`}
         </p>

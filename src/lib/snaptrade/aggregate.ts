@@ -1,4 +1,5 @@
 import type {
+  OptionPositionView,
   PositionView,
   SnapshotFailure,
   SnapshotResult,
@@ -42,6 +43,11 @@ export interface AccountAgg {
   holdingsSyncedAt: string | null;
 }
 
+export interface OptionHolding extends OptionPositionView {
+  accountId: string;
+  accountName: string;
+}
+
 export interface Overview {
   currency: string | null;
   netWorth: number;
@@ -61,14 +67,27 @@ export interface Overview {
   losers: HoldingAgg[];
   /** Accounts left out of totals because their currency differs. */
   excludedAccounts: { name: string; currency: string }[];
-  /** Positions with no price, so no value (e.g. options). */
+  /** Positions with no price, so no value (e.g. futures). */
   unpricedCount: number;
+  /** Open option contracts, soonest expiry first. */
+  options: OptionHolding[];
+  /** Value of open options (short positions count negative: the cost to close them). */
+  optionsValue: number;
+  /** Unrealized gain on open options with a known cost; included in `unrealizedPnl`. */
+  optionsUnrealized: number;
   failures: SnapshotFailure[];
   fetchedAt: string;
 }
 
 // Money-market sweep funds: already counted in the account's cash balance.
-const CASH_LIKE = new Set(["SPAXX", "FDRXX", "FZFXX", "FCASH", "VMFXX", "SWVXX"]);
+const CASH_LIKE = new Set([
+  "SPAXX",
+  "FDRXX",
+  "FZFXX",
+  "FCASH",
+  "VMFXX",
+  "SWVXX",
+]);
 
 export const isCashLikeTicker = (ticker: string): boolean =>
   CASH_LIKE.has(ticker);
@@ -112,11 +131,22 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
     }
   >();
   let unpricedCount = 0;
+  const options: OptionHolding[] = [];
 
   const accounts: Omit<AccountAgg, "shareOfNetWorth">[] = included.map(
-    ({ account, positions }) => {
+    ({ account, positions, options: accountOptions }) => {
       let invested = 0;
       let positionCount = 0;
+      let optionsValue = 0;
+      for (const o of accountOptions ?? []) {
+        options.push({
+          ...o,
+          accountId: account.id,
+          accountName: account.name,
+        });
+        optionsValue += o.marketValue ?? 0;
+        positionCount++;
+      }
 
       for (const p of positions) {
         if (isCashLike(p)) continue;
@@ -150,7 +180,8 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
         byTicker.set(p.ticker, agg);
       }
 
-      const totalValue = account.totalValue ?? invested + (account.cash ?? 0);
+      const totalValue =
+        account.totalValue ?? invested + optionsValue + (account.cash ?? 0);
       return {
         id: account.id,
         name: account.name,
@@ -177,7 +208,8 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
   const holdings: HoldingAgg[] = [...byTicker.entries()]
     .map(([ticker, h]) => {
       const costBasis = h.costKnown ? h.costBasis : null;
-      const unrealizedPnl = costBasis !== null ? h.marketValue - costBasis : null;
+      const unrealizedPnl =
+        costBasis !== null ? h.marketValue - costBasis : null;
       return {
         ticker,
         description: h.description,
@@ -200,8 +232,17 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
 
   // Totals use only holdings with a known cost, so the % isn't distorted.
   const known = holdings.filter((h) => h.costBasis !== null);
-  const costBasis = known.reduce((s, h) => s + h.costBasis!, 0);
-  const unrealizedPnl = known.reduce((s, h) => s + h.unrealizedPnl!, 0);
+  const knownOptions = options.filter((o) => o.unrealizedPnl !== null);
+  const optionsUnrealized = knownOptions.reduce(
+    (s, o) => s + o.unrealizedPnl!,
+    0
+  );
+  // Option cost counts by size (premium paid or received), so short positions don't shrink the base.
+  const costBasis =
+    known.reduce((s, h) => s + h.costBasis!, 0) +
+    knownOptions.reduce((s, o) => s + Math.abs(o.costBasis!), 0);
+  const unrealizedPnl =
+    known.reduce((s, h) => s + h.unrealizedPnl!, 0) + optionsUnrealized;
 
   const withPnl = holdings.filter((h) => h.unrealizedPnl !== null);
 
@@ -225,9 +266,7 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
       top1: holdings[0]
         ? { ticker: holdings[0].ticker, pct: holdings[0].shareOfInvested }
         : null,
-      top5Pct: holdings
-        .slice(0, 5)
-        .reduce((s, h) => s + h.shareOfInvested, 0),
+      top5Pct: holdings.slice(0, 5).reduce((s, h) => s + h.shareOfInvested, 0),
     },
     gainers: withPnl
       .filter((h) => h.unrealizedPnl! > 0)
@@ -237,6 +276,13 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
       .filter((h) => h.unrealizedPnl! < 0)
       .sort((a, b) => a.unrealizedPnl! - b.unrealizedPnl!)
       .slice(0, MOVERS),
+    options: options.sort(
+      (a, b) =>
+        a.expiration.localeCompare(b.expiration) ||
+        a.underlying.localeCompare(b.underlying)
+    ),
+    optionsValue: options.reduce((s, o) => s + (o.marketValue ?? 0), 0),
+    optionsUnrealized,
     excludedAccounts,
     unpricedCount,
     failures: snapshot.failures,

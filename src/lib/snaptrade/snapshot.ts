@@ -5,7 +5,7 @@ import { memo } from "@/lib/cache/memo";
 import { describeError } from "./errors";
 import { withRetry } from "./retry";
 import type { InvestmentAccount } from "snaptrade-typescript-sdk";
-import { institutionNames, isInvestmentAccount, normalizeInvestmentAccount, normalizePositions } from "./normalize";
+import { institutionNames, isInvestmentAccount, normalizeInvestmentAccount, normalizePositions, normalizeOptionPositions } from "./normalize";
 import type { AccountSnapshot, SnapshotFailure, SnapshotResult } from "./types";
 
 /**
@@ -96,6 +96,7 @@ async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<Snapsh
         balances.status === "fulfilled" ? balances.value.data : null
       ),
       positions: normalizePositions(positions.value.data.results),
+      options: normalizeOptionPositions(positions.value.data.results),
     });
   }
 

@@ -48,7 +48,11 @@ export function StatCards({
         label="Unrealized gain"
         icon={<SparkIcon className="h-4 w-4" />}
         value={formatMoney(o.unrealizedPnl, o.currency)}
-        sub={`${formatPercent(o.unrealizedPct)} on cost`}
+        sub={`${formatPercent(o.unrealizedPct)} on cost${
+          o.options.length > 0
+            ? ` · options ${o.optionsUnrealized >= 0 ? "+" : ""}${formatMoney(o.optionsUnrealized, o.currency)}`
+            : ""
+        }`}
         tone={gainTone}
         href={`${base}#movers`}
         hrefLabel="See gainers and losers"

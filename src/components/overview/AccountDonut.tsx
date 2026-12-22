@@ -8,17 +8,9 @@ import type { AccountAgg } from "@/lib/snaptrade/aggregate";
 
 // Recharts passes the full sector geometry to the active shape.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const renderActive = (props: any) => (
-  <Sector {...props} outerRadius={props.outerRadius + 6} cornerRadius={6} />
-);
+const renderActive = (props: any) => <Sector {...props} outerRadius={props.outerRadius + 6} cornerRadius={6} />;
 
-export function AccountDonut({
-  accounts,
-  currency,
-}: {
-  accounts: AccountAgg[];
-  currency: string | null;
-}) {
+export function AccountDonut({ accounts, currency }: { accounts: AccountAgg[]; currency: string | null }) {
   const [active, setActive] = useState<number | undefined>(undefined);
   const data = accounts
     .filter((a) => a.totalValue > 0)
@@ -59,15 +51,11 @@ export function AccountDonut({
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xs font-medium text-gray-500">
-            {focus ? focus.name : "Net worth"}
-          </span>
+          <span className="text-xs font-medium text-gray-500">{focus ? focus.name : "Net worth"}</span>
           <span className="num mt-0.5 max-w-[8rem] truncate text-lg font-semibold tracking-tight text-gray-900">
             {formatMoney(focus ? focus.value : total, currency)}
           </span>
-          {focus && (
-            <span className="num text-xs text-gray-500">{focus.pct.toFixed(1)}%</span>
-          )}
+          {focus && <span className="num text-xs text-gray-500">{focus.pct.toFixed(1)}%</span>}
         </div>
       </div>
 
@@ -82,17 +70,12 @@ export function AccountDonut({
             }`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: categoryColor(i) }}
-              />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: categoryColor(i) }} />
               <span className="truncate">{d.name}</span>
             </span>
             <span className="num shrink-0 whitespace-nowrap">
               <span className="font-medium">{d.pct.toFixed(1)}%</span>
-              <span className="ml-2 hidden text-gray-500 sm:inline">
-                {formatMoney(d.value, currency)}
-              </span>
+              <span className="ml-2 hidden text-gray-500 sm:inline">{formatMoney(d.value, currency)}</span>
             </span>
           </li>
         ))}

@@ -36,9 +36,7 @@ export function AccountHealth({ o }: { o: Overview }) {
               r.ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
             }`}
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${r.ok ? "bg-emerald-500" : "bg-amber-500"}`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${r.ok ? "bg-emerald-500" : "bg-amber-500"}`} />
             {r.status}
           </span>
         </li>
