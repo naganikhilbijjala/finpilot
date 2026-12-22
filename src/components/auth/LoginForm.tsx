@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GoogleButton, OrDivider } from "./GoogleButton";
+import { DEFAULT_AFTER_SIGN_IN, withNext } from "@/lib/auth/next";
 
-export function LoginForm() {
+export function LoginForm({ next = DEFAULT_AFTER_SIGN_IN }: { next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,7 +35,7 @@ export function LoginForm() {
       }
 
       if (data.user) {
-        router.push("/dashboard");
+        router.push(next);
         router.refresh();
       }
     } catch (err) {
@@ -51,7 +52,7 @@ export function LoginForm() {
         <h2 className="text-2xl font-semibold tracking-tight text-gray-900">Welcome back</h2>
         <p className="mb-6 mt-1 text-sm text-gray-500">Sign in to see your portfolio.</p>
 
-        <GoogleButton label="Continue with Google" />
+        <GoogleButton next={next} label="Continue with Google" />
         <OrDivider />
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -92,7 +93,7 @@ export function LoginForm() {
           <p className="text-sm text-gray-600">
             Don&apos;t have an account?{" "}
             <Link
-              href="/signup"
+              href={withNext("/signup", next)}
               className="font-medium text-primary-600 hover:text-primary-700"
             >
               Sign up

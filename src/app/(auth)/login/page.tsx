@@ -1,8 +1,9 @@
 import { AuthShell } from "@/components/auth/AuthShell";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { safeNext } from "@/lib/auth/next";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmed?: string }> }) {
-  const { confirmed } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ confirmed?: string; next?: string }> }) {
+  const { confirmed, next } = await searchParams;
   return (
     <AuthShell>
       {confirmed && (
@@ -10,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="text-sm text-emerald-800">Your email is confirmed. Sign in to continue.</p>
         </div>
       )}
-      <LoginForm />
+      <LoginForm next={safeNext(next)} />
     </AuthShell>
   );
 }

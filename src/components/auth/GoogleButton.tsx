@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
  * Sign in or sign up with Google. Google confirms the email, so no
  * confirmation email is sent. Comes back through /auth/callback.
  */
-export function GoogleButton({ label = "Continue with Google" }: { label?: string }) {
+export function GoogleButton({ label = "Continue with Google", next = "/dashboard" }: { label?: string; next?: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,7 +16,7 @@ export function GoogleButton({ label = "Continue with Google" }: { label?: strin
     setLoading(true);
     const { error } = await createClient().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     // On success the browser is already leaving for Google.
     if (error) {

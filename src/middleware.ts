@@ -1,5 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext, withNext } from "@/lib/auth/next";
+
+/** Tells server components which page was asked for (layouts can't read the URL); read in (dashboard)/layout.tsx. */
+const PATH_HEADER = "x-finscope-path";
 
 export async function middleware(request: NextRequest) {
   // Supabase sends email links to the Site URL root when the requested redirect
@@ -9,6 +13,9 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url);
   }
+
+  // Overwrites anything the browser sent under this name.
+  request.headers.set(PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
 
   let supabaseResponse = NextResponse.next({
     request,
@@ -44,16 +51,12 @@ export async function middleware(request: NextRequest) {
 
   // Protected routes - redirect to login if not authenticated
   if (!user && request.nextUrl.pathname.startsWith("/dashboard")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(new URL(withNext("/login", request.nextUrl.pathname + request.nextUrl.search), request.url));
   }
 
   // Redirect to dashboard if authenticated user tries to access auth pages
   if (user && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(new URL(safeNext(request.nextUrl.searchParams.get("next")), request.url));
   }
 
   return supabaseResponse;

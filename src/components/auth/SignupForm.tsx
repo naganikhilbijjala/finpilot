@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { GoogleButton, OrDivider } from "./GoogleButton";
+import { DEFAULT_AFTER_SIGN_IN, withNext } from "@/lib/auth/next";
 
-export function SignupForm() {
+export function SignupForm({ next = DEFAULT_AFTER_SIGN_IN }: { next?: string }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +43,7 @@ export function SignupForm() {
         password,
         options: {
           // Must be listed in Supabase: Authentication > URL Configuration > Redirect URLs.
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
 
@@ -63,7 +64,7 @@ export function SignupForm() {
           setCheckEmail(true);
           return;
         }
-        router.push("/dashboard");
+        router.push(next);
         router.refresh();
       }
     } catch (err) {
@@ -80,7 +81,7 @@ export function SignupForm() {
         <h2 className="text-2xl font-semibold tracking-tight text-gray-900">Create your account</h2>
         <p className="mb-6 mt-1 text-sm text-gray-500">Start tracking your portfolio in minutes.</p>
 
-        <GoogleButton label="Sign up with Google" />
+        <GoogleButton next={next} label="Sign up with Google" />
         <OrDivider />
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -141,7 +142,7 @@ export function SignupForm() {
           <p className="text-sm text-gray-600">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={withNext("/login", next)}
               className="font-medium text-primary-600 hover:text-primary-700"
             >
               Sign in

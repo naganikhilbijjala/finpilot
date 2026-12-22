@@ -8,6 +8,7 @@ import {
   LayersIcon,
   LogoutIcon,
   PercentIcon,
+  PhoneIcon,
   PlusIcon,
   ShieldIcon,
   SparkIcon,
@@ -63,6 +64,7 @@ function buildSections(brokerage: boolean): NavSection[] {
       { href: "/portfolio/import", label: "Import CSV", icon: <UploadIcon /> },
     ],
   });
+  sections.push({ items: [{ href: "/install", label: "Get the app", icon: <PhoneIcon /> }] });
   return sections;
 }
 

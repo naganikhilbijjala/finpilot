@@ -22,15 +22,17 @@ export function MobileNav({ children }: { children: ReactNode }) {
   return (
     <div className="lg:hidden">
       <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <Logo href="/dashboard" />
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open menu"
-          className="rounded-lg p-2 text-gray-600 hover:bg-gray-100"
+          className="-ml-2 rounded-lg p-2 text-gray-600 hover:bg-gray-100"
         >
           <MenuIcon />
         </button>
+        <Logo href="/dashboard" />
+        {/* Balances the menu button so the logo sits in the middle. */}
+        <span className="w-9" aria-hidden="true" />
       </header>
 
       {open && (

@@ -1,10 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/auth/next";
 import { createClient } from "@/lib/supabase/server";
-
-/** Only paths on this site, so the link can't be used to send people elsewhere. */
-function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/dashboard";
-}
 
 /**
  * GET /auth/callback?code=…&next=/dashboard
