@@ -21,7 +21,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
 
   return (
     <div className="lg:hidden">
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 backdrop-blur">
+      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
         <Logo href="/dashboard" />
         <button
           type="button"
@@ -41,7 +41,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
             onClick={() => setOpen(false)}
             className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-elevated">
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-elevated">
             <div className="flex h-14 items-center justify-between px-4">
               <Logo href="/dashboard" />
               <button

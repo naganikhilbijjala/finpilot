@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/Icons";
 import { StockSearch } from "@/components/screener/StockSearch";
 import { Logo } from "./Logo";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { MobileNav } from "./MobileNav";
 import { NavLinks, type NavSection } from "./NavLinks";
 
@@ -132,9 +133,10 @@ export function AppShell({
 
       <MobileNav>{sidebar}</MobileNav>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-10">
         {children}
       </main>
+      <InstallPrompt />
     </div>
   );
 }
