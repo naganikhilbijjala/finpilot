@@ -16,11 +16,9 @@ export default async function FundsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Fund track records"
-        description={`How every US mutual fund and ETF did against the S&P 500 after fees, year by year from ${data.calendarYears.at(
-          -1,
-        )} to ${data.calendarYears[0]}, and its average per year over that stretch. Funds report full calendar years once a year, so ${
+        description={`How every US mutual fund and ETF did against the S&P 500 after fees, year by year from ${data.calendarYears.at(-1)}, plus ${
           Number(data.asOf.slice(0, 4)) + 1
-        } so far isn't included.`}
+        } so far and its average per year.`}
       />
       <Notice>
         These are the funds still around today. Funds that did badly are often closed or merged away, so the real share

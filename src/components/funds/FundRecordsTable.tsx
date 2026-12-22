@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { pct, signedPct } from "@/components/investors/format";
 import { Card } from "@/components/ui/Card";
 import { SortableTh, useSort } from "@/components/ui/SortableHeader";
@@ -20,26 +20,34 @@ const CATEGORIES: { key: FundCategory | "all"; label: string; noun: string }[] =
 const feePct = (ratio: number) =>
   ratio >= 0.001 ? `${(ratio * 100).toFixed(2)}%` : `${(ratio * 100).toFixed(3).replace(/0+$/, "")}%`;
 
+/** The gap to the S&P 500 over the same period, as a green or red chip. */
+function GapChip({ value, sp }: { value: number; sp: number | null | undefined }) {
+  if (sp === null || sp === undefined) return null;
+  const gap = value - sp;
+  if (Math.abs(gap) < 0.0005) {
+    return (
+      <span className="inline-block rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600">
+        ≈ S&amp;P
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`num inline-block whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+        gap >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+      }`}
+    >
+      {signedPct(gap)}
+    </span>
+  );
+}
+
 function ReturnCell({ value, sp }: { value: number | null; sp: number | null }) {
   if (value === null) return <span className="text-xs text-gray-400">too new</span>;
-  const gap = sp === null ? null : value - sp;
   return (
     <div>
       <div className="num font-semibold text-gray-900">{pct(value)}</div>
-      {gap !== null && Math.abs(gap) < 0.0005 && (
-        <span className="inline-block rounded-full bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-600">
-          ≈ S&amp;P
-        </span>
-      )}
-      {gap !== null && Math.abs(gap) >= 0.0005 && (
-        <span
-          className={`num inline-block rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-            gap >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
-          }`}
-        >
-          {signedPct(gap)}
-        </span>
-      )}
+      <GapChip value={value} sp={sp} />
     </div>
   );
 }
@@ -52,21 +60,83 @@ function annualized(f: FundRecord, asOf: number): { value: number; period: Perio
   return null;
 }
 
-/** One calendar year: green when the fund beat the S&P 500 that year, red when it lagged. */
-function YearCell({ value, sp, year }: { value: number | null; sp: number | undefined; year: number }) {
-  if (value === null) return <span className="text-xs text-gray-300">—</span>;
-  const gap = sp === undefined ? null : value - sp;
-  const tone =
-    gap === null || Math.abs(gap) < 0.0005 ? "text-gray-900" : gap > 0 ? "text-emerald-700" : "text-rose-700";
+/** One calendar year's return, with its gap to the S&P 500 that year. */
+function YearCell({
+  value,
+  sp,
+  empty = "—",
+}: {
+  value: number | null | undefined;
+  sp: number | null | undefined;
+  empty?: string;
+}) {
+  if (value === null || value === undefined) return <span className="text-xs text-gray-300">{empty}</span>;
   return (
-    <span
-      className={`num font-semibold ${tone}`}
-      title={gap === null ? undefined : `${year}: ${signedPct(gap)} vs the S&P 500 (${pct(sp!)})`}
-    >
-      {pct(value)}
-    </span>
+    <div>
+      <div className="num font-semibold text-gray-900">{pct(value)}</div>
+      <GapChip value={value} sp={sp} />
+    </div>
   );
 }
+
+interface YtdState {
+  year: number | null;
+  through: string | null;
+  sp500: number | null;
+  returns: Map<string, number | null>;
+}
+
+/**
+ * This calendar year so far, which funds haven't reported yet: fetched from
+ * daily prices for the rows on screen, in batches, and kept as you scroll.
+ */
+function useYearToDate(tickers: string[]): YtdState {
+  const [state, setState] = useState<YtdState>({ year: null, through: null, sp500: null, returns: new Map() });
+  const asked = useRef(new Set<string>());
+  const key = tickers.join(",");
+  useEffect(() => {
+    const missing = tickers.filter((t) => !asked.current.has(t));
+    if (missing.length === 0) return;
+    missing.forEach((t) => asked.current.add(t));
+    for (let i = 0; i < missing.length; i += 50) {
+      const batch = missing.slice(i, i + 50);
+      fetch(`/api/funds/ytd?tickers=${encodeURIComponent(batch.join(","))}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            body: {
+              year: number;
+              through: string | null;
+              sp500: number | null;
+              returns: Record<string, number>;
+            } | null,
+          ) => {
+            setState((prev) => {
+              const returns = new Map(prev.returns);
+              for (const t of batch) returns.set(t, body?.returns[t] ?? null);
+              return {
+                year: body?.year ?? prev.year,
+                through: body?.through ?? prev.through,
+                sp500: body?.sp500 ?? prev.sp500,
+                returns,
+              };
+            });
+          },
+        )
+        .catch(() => {
+          setState((prev) => {
+            const returns = new Map(prev.returns);
+            for (const t of batch) returns.set(t, null);
+            return { ...prev, returns };
+          });
+        });
+    }
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return state;
+}
+
+const shortDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
@@ -115,6 +185,10 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
     (f) => (!mineOnly || owns(f)) && (!q || f.tickers.some((t) => t.startsWith(q)) || f.name.toUpperCase().includes(q)),
   );
   const asOfYear = Number(data.asOf.slice(0, 4));
+  // The tickers of the rows on screen: this year's returns are fetched for those only.
+  const [visible, setVisible] = useState<string[]>([]);
+  const ytd = useYearToDate(visible);
+  const ytdYear = ytd.year ?? asOfYear + 1;
   const years = data.calendarYears;
   const { sorted, sort, toggle } = useSort(
     filtered,
@@ -123,11 +197,17 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
       fee: (f) => f.fee,
       // Longer records rank ahead of shorter ones, so a lucky single year can't top a decade.
       ann: (f) => (f.r10 !== null ? 200 + f.r10 : f.r5 !== null ? 100 + f.r5 : f.r1),
+      ytd: (f) => ytd.returns.get(f.ticker) ?? null,
       ...Object.fromEntries(years.map((y, i) => [`y${y}`, (f: FundRecord) => f.annual[i]])),
       beat: (f) => (f.years >= 5 ? f.beat / f.years : null),
     },
     { key: "ann", dir: "desc" },
   );
+  const visibleKey = sorted
+    .slice(0, shown)
+    .map((f) => f.ticker)
+    .join(",");
+  useEffect(() => setVisible(visibleKey ? visibleKey.split(",") : []), [visibleKey]);
 
   const share = (period: Period) => {
     const sp = data.sp500[period];
@@ -185,7 +265,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
       <Card
         flush
         title="Every fund's record"
-        subtitle={`Return after fees in each calendar year, green when the fund beat the S&P 500 that year and red when it lagged, from each fund's prospectus. "Per year" is the average yearly return over the fund's longest period, up to 10 years to ${data.asOf}; its badge is the gap to the S&P 500 over the same years.`}
+        subtitle={`Return after fees in each calendar year, from each fund's prospectus, with its gap to the S&P 500 that year. ${ytdYear} so far comes from daily prices with payouts reinvested, since funds report a year only once it ends. "Per year" is the average yearly return over the fund's longest period, up to 10 years to ${data.asOf}; its badge is the gap to the S&P 500 over the same years.`}
         action={
           <input
             type="search"
@@ -242,6 +322,16 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                   onSort={toggle}
                   className="px-3 py-2"
                 />
+                <SortableTh
+                  label={`${ytdYear} so far`}
+                  sortKey="ytd"
+                  title={`From the last close of ${ytdYear - 1}${
+                    ytd.through ? ` to ${shortDate(ytd.through)}` : ""
+                  }, from daily prices with payouts reinvested. Sorting covers the funds loaded so far.`}
+                  sort={sort}
+                  onSort={toggle}
+                  className="whitespace-nowrap bg-primary-50/50 px-3 py-2 text-right"
+                />
                 {years.map((y) => (
                   <SortableTh
                     key={y}
@@ -275,6 +365,12 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                     10 yrs, {asOfYear - 9}–{String(asOfYear).slice(2)}
                   </div>
                 </td>
+                <td className="bg-primary-50/50 px-3 py-3 text-right">
+                  <div className="num font-semibold text-gray-700">{ytd.sp500 === null ? "…" : pct(ytd.sp500)}</div>
+                  {ytd.through && (
+                    <div className="whitespace-nowrap text-[11px] text-gray-500">to {shortDate(ytd.through)}</div>
+                  )}
+                </td>
                 {years.map((y) => (
                   <td key={y} className="num px-3 py-3 text-right font-semibold text-gray-700">
                     {data.sp500Years[y] === undefined ? "—" : pct(data.sp500Years[y])}
@@ -284,7 +380,9 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
               </tr>
               {sorted.slice(0, shown).map((f) => (
                 <tr key={f.id} className={`border-t border-gray-100 align-top ${owns(f) ? "bg-primary-50/40" : ""}`}>
-                  <td className={`sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 py-3 ${owns(f) ? "bg-[#f7f8fe]" : "bg-white"}`}>
+                  <td
+                    className={`sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 py-3 ${owns(f) ? "bg-[#f7f8fe]" : "bg-white"}`}
+                  >
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-gray-900">{f.ticker}</span>
                       {owns(f) && (
@@ -324,9 +422,16 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                       );
                     })()}
                   </td>
+                  <td className="bg-primary-50/50 px-3 py-3 text-right">
+                    <YearCell
+                      value={ytd.returns.get(f.ticker)}
+                      sp={ytd.sp500}
+                      empty={ytd.returns.has(f.ticker) ? "—" : "…"}
+                    />
+                  </td>
                   {years.map((y, i) => (
                     <td key={y} className="px-3 py-3 text-right">
-                      <YearCell value={f.annual[i]} sp={data.sp500Years[y]} year={y} />
+                      <YearCell value={f.annual[i]} sp={data.sp500Years[y]} />
                     </td>
                   ))}
                   <td className="num whitespace-nowrap py-3 pl-3 pr-5 text-gray-700 sm:pr-6">
