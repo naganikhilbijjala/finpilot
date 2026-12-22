@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getViewingAs } from "@/lib/sharing/viewer";
 import { BrokerageKeyForm } from "@/components/brokerage/BrokerageKeyForm";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
@@ -14,6 +15,8 @@ const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 
 export default async function BrokerageSettingsPage() {
+  // Someone else's settings aren't shown or changed in a shared view.
+  if (await getViewingAs()) redirect("/overview");
   const access = await getBrokerageAccess();
   if (access.state === "signed-out") redirect("/login");
   const saved = access.state === "connected" && access.source === "saved";

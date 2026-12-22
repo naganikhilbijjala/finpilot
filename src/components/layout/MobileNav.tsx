@@ -22,7 +22,7 @@ export function MobileNav({ children }: { children: ReactNode }) {
 
   return (
     <div className="lg:hidden">
-      <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="sticky top-[var(--banner-h,0px)] z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-gray-200/80 bg-white/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur">
         <button
           type="button"
           onClick={() => setOpen(true)}

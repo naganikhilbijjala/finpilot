@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { READ_ONLY_MESSAGE, getViewingAs } from "@/lib/sharing/viewer";
 import { checkBrokerage } from "@/lib/snaptrade/access";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,6 +28,7 @@ const Payload = z.object({
 });
 
 export async function saveAccountGroups(_prev: SaveState | null, formData: FormData): Promise<SaveState> {
+  if (await getViewingAs()) return { ok: false, message: READ_ONLY_MESSAGE };
   const owner = await checkBrokerage();
   if (!owner.ok) return { ok: false, message: owner.message };
 

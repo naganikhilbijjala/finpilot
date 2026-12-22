@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { getViewingAs } from "@/lib/sharing/viewer";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { serverKey, snaptradeClient, type SnaptradeClient, type SnaptradeKey } from "./client";
 import { MissingTableError, readSavedKey } from "./credentials";
@@ -20,10 +21,26 @@ export type BrokerageAccess =
   /** A key is saved but can't be decrypted (the server's encryption key changed or is missing). */
   | { state: "unreadable"; userId: string; message: string };
 
-/** The signed-in user's SnapTrade access, worked out once per request. */
+/**
+ * The SnapTrade access for this request, worked out once: the signed-in
+ * user's own, or, while the admin views a portfolio someone shared with them,
+ * that person's (read-only: nothing here writes, and the key never leaves the server).
+ */
 export const getBrokerageAccess = cache(async (): Promise<BrokerageAccess> => {
   const user = await getCurrentUser();
   if (!user) return { state: "signed-out" };
+
+  const shared = await getViewingAs();
+  if (shared) {
+    try {
+      const saved = await readSavedKey(shared.userId);
+      if (!saved) return { state: "not-connected", userId: shared.userId };
+      return { state: "connected", userId: shared.userId, key: saved.key, source: "saved", hint: null, savedAt: null };
+    } catch (err) {
+      console.error("Couldn't read a shared brokerage key:", err instanceof Error ? err.message : "unknown error");
+      return { state: "unreadable", userId: shared.userId, message: "This person's SnapTrade key couldn't be read." };
+    }
+  }
 
   let saved = null;
   try {

@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { getViewingAs } from "@/lib/sharing/viewer";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   DEFAULT_EMERGENCY_TARGET,
@@ -24,13 +26,14 @@ const KINDS: GroupKind[] = ["investments", "emergency", "managed"];
 export const getGroupSettings = cache(async (): Promise<GroupSettings> => {
   const fallback = { assignments: [], target: DEFAULT_EMERGENCY_TARGET, available: false };
   try {
-    const supabase = await createClient();
+    // A shared portfolio's own groups; otherwise the signed-in user's, through row level security.
+    const shared = await getViewingAs();
+    const supabase = shared ? createAdminClient() : await createClient();
+    const groupsQuery = supabase.from("account_groups").select("account_id, kind, managed_for");
+    const settingsQuery = supabase.from("portfolio_settings").select("emergency_monthly_expenses, emergency_months");
     const [groups, settings] = await Promise.all([
-      supabase.from("account_groups").select("account_id, kind, managed_for"),
-      supabase
-        .from("portfolio_settings")
-        .select("emergency_monthly_expenses, emergency_months")
-        .maybeSingle(),
+      shared ? groupsQuery.eq("user_id", shared.userId) : groupsQuery,
+      (shared ? settingsQuery.eq("user_id", shared.userId) : settingsQuery).maybeSingle(),
     ]);
     if (groups.error) throw groups.error;
     if (settings.error) throw settings.error;

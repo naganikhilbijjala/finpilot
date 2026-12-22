@@ -11,6 +11,7 @@ import { PlusIcon, UploadIcon } from "@/components/ui/Icons";
 import { Notice } from "@/components/ui/Notice";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardSkeleton, StatsSkeleton } from "@/components/ui/Skeleton";
+import { getViewingAs } from "@/lib/sharing/viewer";
 import { hasBrokerage } from "@/lib/snaptrade/access";
 import { getCurrentUser } from "@/lib/supabase/server";
 
@@ -21,31 +22,39 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const connected = await hasBrokerage();
+  const [connected, viewing] = await Promise.all([hasBrokerage(), getViewingAs()]);
   const name = user.email?.split("@")[0] ?? "there";
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Dashboard"
-        description={`Welcome back, ${name}. Here's where your money stands.`}
+        description={
+          viewing
+            ? `${viewing.email}'s money, as they see it.`
+            : `Welcome back, ${name}. Here's where your money stands.`
+        }
         actions={
-          <>
-            <Link href="/portfolio/import">
-              <Button variant="outline">
-                <UploadIcon className="h-4 w-4" /> Import CSV
-              </Button>
-            </Link>
-            <Link href="/portfolio/add">
-              <Button>
-                <PlusIcon className="h-4 w-4" /> Add transaction
-              </Button>
-            </Link>
-          </>
+          !viewing && (
+            <>
+              <Link href="/portfolio/import">
+                <Button variant="outline">
+                  <UploadIcon className="h-4 w-4" /> Import CSV
+                </Button>
+              </Link>
+              <Link href="/portfolio/add">
+                <Button>
+                  <PlusIcon className="h-4 w-4" /> Add transaction
+                </Button>
+              </Link>
+            </>
+          )
         }
       />
 
-      {!connected && (
+      {!connected && viewing && <Notice>{viewing.email} hasn&apos;t connected a brokerage account.</Notice>}
+
+      {!connected && !viewing && (
         <Notice>
           Want your brokerage accounts here too? Link them with your own free SnapTrade key.{" "}
           <Link href="/settings/brokerage" className="font-semibold text-primary-700 underline underline-offset-2">
@@ -92,9 +101,12 @@ export default async function DashboardPage() {
         </>
       )}
 
-      <Suspense fallback={connected ? null : <StatsSkeleton />}>
-        <ManualPortfolio userId={user.id} quietWhenEmpty={connected} />
-      </Suspense>
+      {/* The manual portfolio is the signed-in user's own, so it's left out of a shared view. */}
+      {!viewing && (
+        <Suspense fallback={connected ? null : <StatsSkeleton />}>
+          <ManualPortfolio userId={user.id} quietWhenEmpty={connected} />
+        </Suspense>
+      )}
     </div>
   );
 }

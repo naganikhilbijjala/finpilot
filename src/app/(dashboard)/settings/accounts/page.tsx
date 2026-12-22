@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getViewingAs } from "@/lib/sharing/viewer";
 import { AccountGroupsForm, type AccountRow } from "@/components/groups/AccountGroupsForm";
 import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
@@ -11,6 +12,8 @@ import { fetchSnapshot } from "@/lib/snaptrade/snapshot";
 export const dynamic = "force-dynamic";
 
 export default async function AccountGroupsPage() {
+  // Someone else's settings aren't shown or changed in a shared view.
+  if (await getViewingAs()) redirect("/overview");
   const owner = await checkBrokerage();
   if (!owner.ok && owner.status === 401) redirect("/login");
 

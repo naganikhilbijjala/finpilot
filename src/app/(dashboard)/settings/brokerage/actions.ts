@@ -9,6 +9,7 @@ import { deleteKey, MissingTableError, saveKey } from "@/lib/snaptrade/credentia
 import { describeError, httpStatusOf } from "@/lib/snaptrade/errors";
 import { isInvestmentAccount } from "@/lib/snaptrade/normalize";
 import { forgetSnapshot } from "@/lib/snaptrade/snapshot";
+import { READ_ONLY_MESSAGE, getViewingAs } from "@/lib/sharing/viewer";
 import { getCurrentUser } from "@/lib/supabase/server";
 
 export interface KeyState {
@@ -108,10 +109,12 @@ async function safely(label: string, run: () => Promise<KeyState>): Promise<KeyS
 }
 
 export async function saveBrokerageKey(_prev: KeyState | null, formData: FormData): Promise<KeyState> {
+  if (await getViewingAs()) return { ok: false, message: READ_ONLY_MESSAGE };
   return safely("Saving a brokerage key", () => saveKeyUnsafe(formData));
 }
 
 /** Deletes the signed-in user's saved key and forgets their cached accounts. */
 export async function removeBrokerageKey(): Promise<KeyState> {
+  if (await getViewingAs()) return { ok: false, message: READ_ONLY_MESSAGE };
   return safely("Removing a brokerage key", removeKeyUnsafe);
 }
