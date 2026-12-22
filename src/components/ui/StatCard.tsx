@@ -1,3 +1,4 @@
+import Link from "next/link";
 import React from "react";
 
 type Tone = "neutral" | "positive" | "negative";
@@ -15,6 +16,8 @@ export function StatCard({
   tone = "neutral",
   icon,
   accent = false,
+  href,
+  hrefLabel,
 }: {
   label: string;
   value: string;
@@ -23,10 +26,22 @@ export function StatCard({
   icon?: React.ReactNode;
   /** Highlighted card used for the headline figure. */
   accent?: boolean;
+  /** Makes the card a link, e.g. to the section with the details ("#holdings"). */
+  href?: string;
+  /** Says where the link goes, for screen readers and the hover tooltip. */
+  hrefLabel?: string;
 }) {
+  const Tag = href ? Link : "div";
   return (
-    <div
-      className={`relative overflow-hidden rounded-2xl border p-5 shadow-card ${
+    <Tag
+      href={href as string}
+      title={hrefLabel}
+      aria-label={href && hrefLabel ? `${label}: ${value}. ${hrefLabel}` : undefined}
+      className={`group relative block overflow-hidden rounded-2xl border p-5 shadow-card ${
+        href
+          ? "cursor-pointer transition duration-150 hover:-translate-y-0.5 hover:shadow-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.98]"
+          : ""
+      } ${
         accent
           ? "border-transparent bg-gradient-to-br from-primary-600 to-primary-800 text-white"
           : "border-gray-200/80 bg-white"
@@ -64,6 +79,16 @@ export function StatCard({
           {sub}
         </div>
       )}
-    </div>
+      {href && (
+        <span
+          aria-hidden="true"
+          className={`absolute bottom-4 right-4 text-sm opacity-0 transition-opacity group-hover:opacity-100 ${
+            accent ? "text-white/80" : "text-primary-500"
+          }`}
+        >
+          →
+        </span>
+      )}
+    </Tag>
   );
 }

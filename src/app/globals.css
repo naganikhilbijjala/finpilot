@@ -11,6 +11,21 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Sections that cards link to: land below the sticky mobile header. */
+[id] {
+  scroll-margin-top: calc(5rem + env(safe-area-inset-top));
+}
+
+/* Briefly outlines the section a card link jumped to (see JumpHighlighter). */
+@keyframes jump-flash {
+  0% { box-shadow: 0 0 0 0 rgb(99 102 241 / 0); }
+  20% { box-shadow: 0 0 0 4px rgb(99 102 241 / 0.45); }
+  100% { box-shadow: 0 0 0 0 rgb(99 102 241 / 0); }
+}
+.jump-flash {
+  animation: jump-flash 1.6s ease-out;
+}
+
 body {
   color: var(--foreground);
   background: var(--background);

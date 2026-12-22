@@ -8,6 +8,8 @@ interface CardProps {
   action?: React.ReactNode;
   /** Remove body padding, e.g. for edge-to-edge tables. */
   flush?: boolean;
+  /** Anchor for links that jump to this card ("#holdings"). */
+  id?: string;
 }
 
 export function Card({
@@ -17,9 +19,11 @@ export function Card({
   subtitle,
   action,
   flush = false,
+  id,
 }: CardProps) {
   return (
     <section
+      id={id}
       className={`rounded-2xl border border-gray-200/80 bg-white shadow-card ${className}`}
     >
       {(title || subtitle || action) && (

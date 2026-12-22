@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { CloseIcon, MenuIcon } from "@/components/ui/Icons";
+import { DrawerContext } from "@/components/nav/DrawerContext";
 import { Logo } from "./Logo";
 
 /** Top bar plus slide-over drawer shown below the lg breakpoint. */
@@ -55,7 +56,9 @@ export function MobileNav({ children }: { children: ReactNode }) {
                 <CloseIcon />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">{children}</div>
+            <div className="flex-1 overflow-y-auto px-3 pb-4">
+              <DrawerContext.Provider value={() => setOpen(false)}>{children}</DrawerContext.Provider>
+            </div>
           </div>
         </div>
       )}

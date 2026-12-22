@@ -37,8 +37,16 @@ export function isLongTerm(bought: string, sold: string): boolean {
 
 const isBuy = (a: ActivityView) => a.type === "BUY" || a.type === "REI";
 
-/** FIFO lots for one ticker in one account. Option trades are left out. */
-export function fifoLots(activities: ActivityView[], ticker: string): LotHistory {
+/**
+ * FIFO lots for one ticker in one account. Option trades are left out.
+ * `splitFactor(date)` converts shares recorded on that date to today's share
+ * basis (brokers keep older trades in pre-split shares); default 1.
+ */
+export function fifoLots(
+  activities: ActivityView[],
+  ticker: string,
+  splitFactor: (date: string) => number = () => 1
+): LotHistory {
   const lots: Lot[] = [];
   const realized: RealizedSale[] = [];
   let complete = true;
@@ -48,9 +56,10 @@ export function fifoLots(activities: ActivityView[], ticker: string): LotHistory
 
   for (const a of rows) {
     const date = a.date.slice(0, 10);
-    const units = Math.abs(a.units ?? 0);
-    if (units < EPS) continue;
-    const amount = Math.abs(a.amount ?? 0) || units * Math.abs(a.price ?? 0);
+    const recorded = Math.abs(a.units ?? 0);
+    if (recorded < EPS) continue;
+    const amount = Math.abs(a.amount ?? 0) || recorded * Math.abs(a.price ?? 0);
+    const units = recorded * splitFactor(date);
     if (isBuy(a)) {
       lots.push({ date, units, cost: amount });
       continue;

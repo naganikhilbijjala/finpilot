@@ -1,0 +1,107 @@
+// Realized gains (from sales, matched to purchases first in, first out) and
+// dividends, per holding and in total. Complements the unrealized gain on
+// positions still held: together they're the total gain on your investing.
+
+import type { Split } from "@/lib/market/parse";
+import { fifoLots } from "@/lib/tax/lots";
+import type { ActivityView } from "@/lib/snaptrade/types";
+
+export interface RealizedByTicker {
+  ticker: string;
+  /** Sales proceeds minus the cost of the shares sold. */
+  realized: number;
+  realizedThisYear: number;
+  dividends: number;
+  dividendsThisYear: number;
+  /** Proceeds of the sales counted, for context. */
+  proceeds: number;
+  lastSale: string | null;
+  /** Some shares sold had no matching purchase in the history (transferred in, or history too short). */
+  unmatched: boolean;
+}
+
+export interface RealizedSummary {
+  realized: number;
+  realizedThisYear: number;
+  dividends: number;
+  dividendsThisYear: number;
+  rows: RealizedByTicker[];
+  /** Tickers with sales that couldn't be fully matched to purchases. */
+  unmatched: string[];
+}
+
+export interface RealizedAccountInput {
+  activities: ActivityView[];
+}
+
+const splitFactorFor = (splits: Split[] | undefined) => (date: string) =>
+  (splits ?? []).filter((s) => s.date > date).reduce((m, s) => m * s.factor, 1);
+
+/**
+ * Lots are matched within each account (that's how brokers report them).
+ * `isCash` filters out money-market sweep funds, whose "sales" are just cash moves.
+ */
+export function summarizeRealized(
+  accounts: RealizedAccountInput[],
+  splits: Map<string, Split[]>,
+  year: string,
+  isCash: (ticker: string) => boolean = () => false,
+): RealizedSummary {
+  const rows = new Map<string, RealizedByTicker>();
+  const row = (ticker: string) => {
+    let r = rows.get(ticker);
+    if (!r) {
+      r = {
+        ticker,
+        realized: 0,
+        realizedThisYear: 0,
+        dividends: 0,
+        dividendsThisYear: 0,
+        proceeds: 0,
+        lastSale: null,
+        unmatched: false,
+      };
+      rows.set(ticker, r);
+    }
+    return r;
+  };
+
+  for (const { activities } of accounts) {
+    const sold = new Set<string>();
+    for (const a of activities) {
+      if (!a.ticker || a.isOption || isCash(a.ticker)) continue;
+      if (a.type === "SELL") sold.add(a.ticker);
+      if (a.type === "DIVIDEND" && a.amount) {
+        const r = row(a.ticker);
+        r.dividends += a.amount;
+        if (a.date.startsWith(year)) r.dividendsThisYear += a.amount;
+      }
+    }
+    for (const ticker of sold) {
+      const history = fifoLots(activities, ticker, splitFactorFor(splits.get(ticker)));
+      const r = row(ticker);
+      if (!history.complete) r.unmatched = true;
+      for (const sale of history.realized) {
+        const gain = sale.proceeds - sale.cost;
+        r.realized += gain;
+        r.proceeds += sale.proceeds;
+        if (sale.date.startsWith(year)) r.realizedThisYear += gain;
+        if (!r.lastSale || sale.date > r.lastSale) r.lastSale = sale.date;
+      }
+    }
+  }
+
+  const list = [...rows.values()].sort(
+    (a, b) => Math.abs(b.realized + b.dividends) - Math.abs(a.realized + a.dividends),
+  );
+  const sum = (k: keyof Pick<RealizedByTicker, "realized" | "realizedThisYear" | "dividends" | "dividendsThisYear">) =>
+    list.reduce((s, r) => s + r[k], 0);
+  return {
+    realized: sum("realized"),
+    realizedThisYear: sum("realizedThisYear"),
+    dividends: sum("dividends"),
+    dividendsThisYear: sum("dividendsThisYear"),
+    rows: list,
+    unmatched: list.filter((r) => r.unmatched).map((r) => r.ticker),
+  };
+}

@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { JumpHighlighter } from "@/components/nav/JumpHighlighter";
+import { NavProgress } from "@/components/nav/NavProgress";
 import {
   BankIcon,
   ChartIcon,
@@ -139,6 +141,10 @@ export function AppShell({
         {children}
       </main>
       <InstallPrompt />
+      <Suspense fallback={null}>
+        <NavProgress />
+      </Suspense>
+      <JumpHighlighter />
     </div>
   );
 }

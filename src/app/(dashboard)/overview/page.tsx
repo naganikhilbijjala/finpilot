@@ -1,4 +1,7 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { GainsRow, GainsRowSkeleton } from "@/components/overview/GainsRow";
+import { RealizedSection, RealizedSectionSkeleton } from "@/components/overview/RealizedSection";
 import { ViewSwitcher } from "@/components/groups/ViewSwitcher";
 import { resolvePageView, type ResolvedView } from "@/lib/groups/views";
 import { AccountDonut } from "@/components/overview/AccountDonut";
@@ -72,8 +75,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           )}
           {overview.unpricedCount > 0 && (
             <Notice>
-              {overview.unpricedCount} position{overview.unpricedCount === 1 ? "" : "s"} (such as
-              options) have no price and aren&apos;t valued here.
+              {overview.unpricedCount} position{overview.unpricedCount === 1 ? "" : "s"} (such as options) have no price
+              and aren&apos;t valued here.
             </Notice>
           )}
 
@@ -88,16 +91,23 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             }
           />
 
+          {scope && (
+            <Suspense fallback={<GainsRowSkeleton />}>
+              <GainsRow viewKey={scope.view.key} unrealized={overview.unrealizedPnl} />
+            </Suspense>
+          )}
+
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Net worth by account" subtitle="Hover a slice to see its share">
+            <Card id="by-account" title="Net worth by account" subtitle="Hover a slice to see its share">
               <AccountDonut accounts={overview.accounts} currency={overview.currency} />
             </Card>
-            <Card title="Cash vs invested">
+            <Card id="cash" title="Cash vs invested">
               <CashBreakdown o={overview} />
             </Card>
           </div>
 
           <Card
+            id="holdings"
             title="Holdings across all accounts"
             subtitle="The same ticker is combined across accounts"
             flush
@@ -105,15 +115,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
             <CombinedHoldings o={overview} />
           </Card>
 
-          <Card title="Gainers and losers" subtitle="Unrealized, since purchase">
-            <Movers
-              gainers={overview.gainers}
-              losers={overview.losers}
-              currency={overview.currency}
-            />
+          <Card id="movers" title="Gainers and losers" subtitle="Unrealized, since purchase">
+            <Movers gainers={overview.gainers} losers={overview.losers} currency={overview.currency} />
           </Card>
 
-          <Card title="Account health" subtitle="Connection and sync status per account">
+          {scope && (
+            <Suspense fallback={<RealizedSectionSkeleton />}>
+              <RealizedSection viewKey={scope.view.key} />
+            </Suspense>
+          )}
+
+          <Card id="health" title="Account health" subtitle="Connection and sync status per account">
             <AccountHealth o={overview} />
           </Card>
         </>

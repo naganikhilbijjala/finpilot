@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { ActivityView } from "@/lib/snaptrade/types";
+import { summarizeRealized } from "../realized";
+
+const act = (date: string, type: string, ticker: string, units: number | null, amount: number): ActivityView => ({
+  id: null,
+  date: `${date}T15:00:00Z`,
+  type,
+  ticker,
+  units,
+  price: null,
+  amount,
+  isOption: false,
+});
+
+describe("summarizeRealized", () => {
+  it("adds up sale gains and dividends, all time and this year", () => {
+    const s = summarizeRealized(
+      [
+        {
+          activities: [
+            act("2024-01-02", "BUY", "AAA", 10, -1000),
+            act("2025-05-01", "SELL", "AAA", 5, 800), // +300
+            act("2026-03-01", "SELL", "AAA", 5, 400), // -100
+            act("2025-06-01", "DIVIDEND", "BBB", null, 20),
+            act("2026-06-01", "DIVIDEND", "BBB", null, 30),
+            act("2026-02-01", "BUY", "SWVXX", 100, -100),
+            act("2026-02-02", "SELL", "SWVXX", 100, 100),
+          ],
+        },
+      ],
+      new Map(),
+      "2026",
+      (t) => t === "SWVXX",
+    );
+    expect(s.realized).toBe(200);
+    expect(s.realizedThisYear).toBe(-100);
+    expect(s.dividends).toBe(50);
+    expect(s.dividendsThisYear).toBe(30);
+    expect(s.rows.map((r) => r.ticker)).toEqual(["AAA", "BBB"]);
+    expect(s.unmatched).toEqual([]);
+  });
+
+  it("puts trades either side of a stock split on the same share basis", () => {
+    // Bought 10 before a 4-for-1 split, sold 40 (post-split shares) after it.
+    const s = summarizeRealized(
+      [{ activities: [act("2024-01-02", "BUY", "NVDA", 10, -4000), act("2025-01-02", "SELL", "NVDA", 40, 6000)] }],
+      new Map([["NVDA", [{ date: "2024-06-10", factor: 4 }]]]),
+      "2026",
+    );
+    expect(s.realized).toBe(2000);
+    expect(s.unmatched).toEqual([]);
+  });
+
+  it("flags sales of shares that were never bought in the history", () => {
+    const s = summarizeRealized([{ activities: [act("2026-01-02", "SELL", "XYZ", 5, 500)] }], new Map(), "2026");
+    expect(s.unmatched).toEqual(["XYZ"]);
+    expect(s.realized).toBe(0);
+  });
+});
