@@ -7,6 +7,9 @@ vi.mock("react", () => ({ cache: <T>(fn: T) => fn }));
 let user: { id: string; email: string } | null = null;
 vi.mock("@/lib/supabase/server", () => ({ getCurrentUser: async () => user }));
 
+let viewingAs: { userId: string; email: string; sharedAt: string } | null = null;
+vi.mock("@/lib/sharing/viewer", () => ({ getViewingAs: async () => viewingAs }));
+
 const readSavedKey = vi.fn();
 vi.mock("../credentials", async () => {
   const actual = await vi.importActual<typeof import("../credentials")>("../credentials");
@@ -21,6 +24,7 @@ const savedKey = { key: { clientId: "friend-client", consumerKey: "friend-secret
 describe("brokerage access", () => {
   beforeEach(() => {
     readSavedKey.mockReset();
+    viewingAs = null;
     process.env.OWNER_EMAIL = "owner@example.com";
     process.env.SNAPTRADE_CLIENT_ID = "owner-client";
     process.env.SNAPTRADE_CONSUMER_KEY = "owner-secret";
@@ -76,5 +80,21 @@ describe("brokerage access", () => {
     const access = await getBrokerageAccess();
     expect(access.state).toBe("unreadable");
     expect(await checkBrokerage()).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("uses the sharer's key while the admin views a shared portfolio", async () => {
+    user = { id: "owner-id", email: "owner@example.com" };
+    viewingAs = { userId: "friend-id", email: "friend@example.com", sharedAt: "2026-12-22" };
+    readSavedKey.mockResolvedValue(savedKey);
+    const access = await getBrokerageAccess();
+    expect(readSavedKey).toHaveBeenCalledWith("friend-id");
+    expect(access).toMatchObject({ state: "connected", userId: "friend-id", key: savedKey.key, hint: null });
+  });
+
+  it("never falls back to the server key for a shared portfolio without a saved key", async () => {
+    user = { id: "owner-id", email: "owner@example.com" };
+    viewingAs = { userId: "friend-id", email: "friend@example.com", sharedAt: "2026-12-22" };
+    readSavedKey.mockResolvedValue(null);
+    expect(await getBrokerageAccess()).toEqual({ state: "not-connected", userId: "friend-id" });
   });
 });
