@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { getViewingAs } from "@/lib/sharing/viewer";
 import { Notice } from "./Notice";
 
 /**
  * A brokerage page's problem: an invitation to connect when the user has no
  * SnapTrade key yet, otherwise the error itself.
  */
-export function BrokerageNotice({ error, connect }: { error: string | null; connect: boolean }) {
+export async function BrokerageNotice({ error, connect }: { error: string | null; connect: boolean }) {
   if (!error) return null;
-  if (!connect) return <Notice tone="error">{error}</Notice>;
+  // In a shared view, connecting is the owner's job, not the viewer's.
+  if (!connect || (await getViewingAs())) return <Notice tone="error">{error}</Notice>;
   return (
     <Notice tone="warning">
       {error}{" "}
