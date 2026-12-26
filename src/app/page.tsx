@@ -11,7 +11,7 @@ import {
   ShieldIcon,
   UploadIcon,
 } from "@/components/ui/Icons";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 
 const FEATURES = [
   {
@@ -58,13 +58,8 @@ const secondaryCta =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-800 shadow-sm transition-all hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98]";
 
 export default async function HomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   // Signed-in users go straight to their dashboard.
-  if (user) redirect("/dashboard");
+  if (await getCurrentUser()) redirect("/dashboard");
 
   return (
     <div className="bg-white">

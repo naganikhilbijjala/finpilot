@@ -64,6 +64,7 @@ async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<Snapsh
     ),
   ]);
   const names = institutionNames(connections);
+  const disabled = new Set(connections.filter((c) => c.disabled).map((c) => c.id));
   const institutionOf = (account: InvestmentAccount) => names.get(account.connection_id) ?? "Brokerage";
   const accounts = (listing.results ?? []).filter(isInvestmentAccount);
 
@@ -90,11 +91,14 @@ async function fetchSnapshotUncached(snaptrade: SnaptradeClient): Promise<Snapsh
     }
     // Cash is secondary: if only the balance call failed, still show positions.
     snapshots.push({
-      account: normalizeInvestmentAccount(
-        account,
-        institutionOf(account),
-        balances.status === "fulfilled" ? balances.value.data : null
-      ),
+      account: {
+        ...normalizeInvestmentAccount(
+          account,
+          institutionOf(account),
+          balances.status === "fulfilled" ? balances.value.data : null
+        ),
+        disconnected: disabled.has(account.connection_id),
+      },
       positions: normalizePositions(positions.value.data.results),
       options: normalizeOptionPositions(positions.value.data.results),
     });

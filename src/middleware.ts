@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNext, withNext } from "@/lib/auth/next";
+import { verifiedUser } from "@/lib/supabase/user";
 
 /** Tells server components which page was asked for (layouts can't read the URL); read in (dashboard)/layout.tsx. */
 const PATH_HEADER = "x-finscope-path";
@@ -45,9 +46,7 @@ export async function middleware(request: NextRequest) {
   );
 
   // Refresh session if expired
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await verifiedUser(supabase);
 
   // Protected routes - redirect to login if not authenticated
   if (!user && request.nextUrl.pathname.startsWith("/dashboard")) {

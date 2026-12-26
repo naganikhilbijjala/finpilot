@@ -7,6 +7,7 @@ const getAllAccountPositions = vi.fn();
 const getUserAccountBalance = vi.fn();
 // The signed-in user, as the access check would report them.
 let currentUser = "user-1";
+let disabledInstitution: string | null = null;
 vi.mock("../access", () => ({
   requireBrokerage: async () => ({
     userId: currentUser,
@@ -19,7 +20,11 @@ vi.mock("../access", () => ({
       },
       connections: {
         listBrokerageAuthorizations: async () => ({
-          data: ["Fidelity", "Robinhood", "Schwab"].map((n) => ({ id: `conn-${n}`, brokerage: { display_name: n } })),
+          data: ["Fidelity", "Robinhood", "Schwab"].map((n) => ({
+            id: `conn-${n}`,
+            brokerage: { display_name: n },
+            disabled: n === disabledInstitution,
+          })),
         }),
       },
     },
@@ -64,6 +69,20 @@ describe("fetchSnapshot", () => {
     vi.resetAllMocks();
     clearSnapshotCache();
     currentUser = "user-1";
+    disabledInstitution = null;
+  });
+
+  it("marks accounts whose brokerage connection is disabled", async () => {
+    disabledInstitution = "Fidelity";
+    listAccounts.mockResolvedValue({ data: [acct("a", "Fidelity"), acct("b", "Robinhood")] });
+    getAllAccountPositions.mockResolvedValue(positions);
+    getUserAccountBalance.mockResolvedValue({ data: [] });
+
+    const snap = await fetchSnapshot();
+    expect(snap.accounts.map((a) => [a.account.id, a.account.disconnected])).toEqual([
+      ["a", true],
+      ["b", false],
+    ]);
   });
 
   it("reports a failing account without hiding the others", async () => {
