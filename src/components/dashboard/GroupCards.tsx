@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRightIcon, UsersIcon } from "@/components/ui/Icons";
+import { ArrowRightIcon, ChartIcon, UsersIcon } from "@/components/ui/Icons";
 import { filterSnapshot, viewPredicate, type EmergencyTarget, type View } from "@/lib/groups/groups";
 import { resolvePageView } from "@/lib/groups/views";
 import { buildOverview } from "@/lib/snaptrade/aggregate";
@@ -9,17 +9,40 @@ import { formatMoney, formatPercent } from "@/lib/utils/format";
 
 const whole = (v: number, currency: string | null) => formatMoney(v, currency).replace(/\.\d+$/, "");
 
-function CardShell({ href, children }: { href: string; children: React.ReactNode }) {
+/** The whole card opens `href`; `chartHref` adds a second link beside it. */
+function CardShell({
+  href,
+  label,
+  chartHref,
+  children,
+}: {
+  href: string;
+  label: string;
+  chartHref?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Link
-      href={href}
-      className="group flex flex-col rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-elevated"
-    >
+    <div className="group relative flex flex-col rounded-2xl border border-gray-200/80 bg-white p-5 shadow-card transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-elevated">
       {children}
-      <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-medium text-primary-600">
-        View details <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-      </span>
-    </Link>
+      <div className="mt-auto flex items-center justify-between gap-3 pt-4 text-xs font-medium text-primary-600">
+        <Link
+          href={href}
+          aria-label={`View details: ${label}`}
+          className="inline-flex items-center gap-1 after:absolute after:inset-0 after:rounded-2xl"
+        >
+          View details <ArrowRightIcon className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+        </Link>
+        {chartHref && (
+          <Link
+            href={chartHref}
+            aria-label={`${label} vs S&P 500 chart`}
+            className="relative z-10 -my-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 transition-colors hover:bg-primary-50"
+          >
+            <ChartIcon className="h-3.5 w-3.5" /> vs S&amp;P 500
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -103,7 +126,7 @@ export function GroupCardList({
             target.monthlyExpenses > 0 ? o.value / target.monthlyExpenses : null;
           const funded = o.value >= goal;
           return (
-            <CardShell key={view.key} href={href}>
+            <CardShell key={view.key} href={href} label={view.label}>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-500">Emergency fund</span>
                 <span
@@ -143,7 +166,12 @@ export function GroupCardList({
         const managed = view.kind === "managed";
         const gainTone = o.unrealizedPnl >= 0 ? "text-emerald-600" : "text-rose-600";
         return (
-          <CardShell key={view.key} href={href}>
+          <CardShell
+            key={view.key}
+            href={href}
+            label={view.label}
+            chartHref={managed ? `/performance?view=${encodeURIComponent(view.key)}` : undefined}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-medium text-gray-500">
                 {managed ? `Managed for ${view.label}` : view.label}
