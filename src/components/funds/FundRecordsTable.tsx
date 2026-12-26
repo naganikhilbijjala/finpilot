@@ -304,7 +304,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
                   firstDir="asc"
                   sort={sort}
                   onSort={toggle}
-                  className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 bg-white py-2"
+                  className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_rgb(var(--gray-100))] sm:pl-6 bg-white py-2"
                 />
                 <SortableTh
                   label="Fee"
@@ -354,7 +354,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
             </thead>
             <tbody>
               <tr className="border-t border-gray-100 bg-gray-50/80 align-top">
-                <td className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 bg-gray-50 py-3">
+                <td className="sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_rgb(var(--gray-100))] sm:pl-6 bg-gray-50 py-3">
                   <div className="font-semibold text-gray-900">S&amp;P 500</div>
                   <div className="text-xs text-gray-500">The yardstick, dividends included</div>
                 </td>
@@ -381,7 +381,7 @@ export function FundRecordsTable({ data, held: heldProp }: { data: FundRecordsFi
               {sorted.slice(0, shown).map((f) => (
                 <tr key={f.id} className={`border-t border-gray-100 align-top ${owns(f) ? "bg-primary-50/40" : ""}`}>
                   <td
-                    className={`sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_#f3f4f6] sm:pl-6 py-3 ${owns(f) ? "bg-[#f7f8fe]" : "bg-white"}`}
+                    className={`sticky left-0 z-10 pl-5 pr-3 shadow-[1px_0_0_rgb(var(--gray-100))] sm:pl-6 py-3 ${owns(f) ? "bg-[color-mix(in_srgb,rgb(var(--bg-primary-50))_50%,rgb(var(--surface)))]" : "bg-white"}`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-gray-900">{f.ticker}</span>

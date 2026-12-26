@@ -1,3 +1,4 @@
+import { CHART } from "@/components/charts/theme";
 import { sankey, sankeyLinkHorizontal } from "d3-sankey";
 import type { NodeKind, SankeyData, SankeyLink, SankeyNode } from "@/lib/screener/sankey";
 import { formatCompactMoney } from "@/lib/utils/format";
@@ -5,7 +6,7 @@ import { formatCompactMoney } from "@/lib/utils/format";
 const W = 980;
 const H = 440;
 const COLORS: Record<NodeKind, string> = {
-  revenue: "#475569",
+  revenue: CHART.neutral,
   cost: "#e11d48",
   profit: "#059669",
 };
@@ -79,17 +80,17 @@ export function IncomeSankey({ data, label }: { data: SankeyData; label: string 
                   y={mid}
                   textAnchor={first ? "end" : "start"}
                   fontSize={13}
-                  // A white halo keeps labels legible where they cross flows.
-                  stroke="white"
+                  // A halo in the card colour keeps labels legible where they cross flows.
+                  stroke={CHART.surface}
                   strokeWidth={4}
                   strokeLinejoin="round"
                   paintOrder="stroke"
-                  fill="#111827"
+                  fill="rgb(var(--gray-900))"
                 >
                   <tspan x={first ? x0 - 8 : x1 + 8} dy={-2} fontWeight={600}>
                     {n.label}
                   </tspan>
-                  <tspan x={first ? x0 - 8 : x1 + 8} dy={16} fontSize={12} fill="#4b5563">
+                  <tspan x={first ? x0 - 8 : x1 + 8} dy={16} fontSize={12} fill="rgb(var(--gray-600))">
                     {formatCompactMoney(n.value)} · {((n.value / revenue) * 100).toFixed(0)}%
                   </tspan>
                 </text>

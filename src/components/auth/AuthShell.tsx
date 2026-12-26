@@ -12,7 +12,7 @@ const POINTS = [
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary-700 via-primary-800 to-gray-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-primary-700 via-primary-800 to-slate-900 p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-primary-400/20 blur-3xl" />
         <div className="absolute -bottom-32 -left-16 h-96 w-96 rounded-full bg-sky-400/10 blur-3xl" />
         <div className="relative [&_span]:text-white">
@@ -25,7 +25,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <ul className="mt-8 space-y-4">
             {POINTS.map((p) => (
               <li key={p.text} className="flex items-center gap-3 text-primary-100">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[rgb(255_255_255/0.1)] text-white">
                   {p.icon}
                 </span>
                 {p.text}

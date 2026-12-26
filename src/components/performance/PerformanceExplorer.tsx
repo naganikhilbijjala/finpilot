@@ -298,7 +298,7 @@ export function PerformanceExplorer({
                 strokeWidth={2}
                 strokeDasharray="5 4"
                 dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff", fill: CHART.benchmark }}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: CHART.surface, fill: CHART.benchmark }}
                 animationDuration={600}
               />
               <Line
@@ -307,7 +307,7 @@ export function PerformanceExplorer({
                 stroke={CHART.primary}
                 strokeWidth={2.5}
                 dot={false}
-                activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff", fill: CHART.primary }}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: CHART.surface, fill: CHART.primary }}
                 animationDuration={600}
               />
             </ComposedChart>

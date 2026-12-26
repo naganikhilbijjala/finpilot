@@ -1,14 +1,18 @@
 /** Shared chart palette so every chart on a page speaks the same visual language. */
 export const CHART = {
-  primary: "#4f46e5",
+  primary: "var(--chart-primary)",
   benchmark: "#f59e0b",
   positive: "#10b981",
   negative: "#f43f5e",
-  grid: "#e2e8f0",
-  axis: "#64748b",
+  grid: "var(--chart-grid)",
+  axis: "var(--chart-axis)",
+  neutral: "var(--chart-neutral)",
+  muted: "var(--chart-muted)",
+  /** The card behind a chart, for outlines around dots and slices. */
+  surface: "rgb(var(--surface))",
   /** Categorical series, ordered so neighbouring slices stay distinguishable. */
   categorical: [
-    "#4f46e5",
+    "var(--chart-primary)",
     "#10b981",
     "#f59e0b",
     "#0ea5e9",

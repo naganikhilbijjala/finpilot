@@ -1,7 +1,9 @@
 import type { Config } from "tailwindcss";
-import colors from "tailwindcss/colors";
+import plugin from "tailwindcss/plugin";
+import { themeColors, themeVars } from "./src/lib/theme/palette";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -12,24 +14,10 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],
       },
-      colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        // Cooler, bluer neutrals than Tailwind's default gray.
-        gray: colors.slate,
-        primary: {
-          50: "#eef2ff",
-          100: "#e0e7ff",
-          200: "#c7d2fe",
-          300: "#a5b4fc",
-          400: "#818cf8",
-          500: "#6366f1",
-          600: "#4f46e5",
-          700: "#4338ca",
-          800: "#3730a3",
-          900: "#312e81",
-        },
-      },
+      colors: themeColors.colors,
+      textColor: themeColors.textColor,
+      backgroundColor: themeColors.backgroundColor,
+      borderColor: themeColors.borderColor,
       boxShadow: {
         card: "0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06)",
         elevated:
@@ -51,7 +39,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => addBase({ ":root": themeVars.light, ".dark": themeVars.dark }))],
 };
 
 export default config;

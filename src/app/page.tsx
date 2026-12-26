@@ -173,7 +173,7 @@ export default async function HomePage() {
         </section>
 
         <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-gray-900 px-6 py-14 text-center sm:py-16">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-slate-900 px-6 py-14 text-center sm:py-16">
             <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary-400/25 blur-3xl" />
             <h2 className="relative text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               See your whole portfolio in one place

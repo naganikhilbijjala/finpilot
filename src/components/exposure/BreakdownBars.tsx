@@ -1,11 +1,11 @@
-import { categoryColor } from "@/components/charts/theme";
+import { CHART, categoryColor } from "@/components/charts/theme";
 import type { BreakdownSlice } from "@/lib/exposure/classify";
 import { formatMoney } from "@/lib/utils/format";
 
 const MUTED = new Set(["Unclassified", "Non-US, sector not reported", "Unknown", "Funds not split", "Derivatives & other"]);
 /** Slices below this percent are folded into the "more" line rather than drawn as empty bars. */
 const MIN_PCT = 0.05;
-const MUTED_COLOR = "#cbd5e1";
+const MUTED_COLOR = CHART.muted;
 
 /** Ranked horizontal bars: label, share, value and the biggest names inside. */
 export function BreakdownBars({
