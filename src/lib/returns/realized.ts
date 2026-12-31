@@ -36,10 +36,22 @@ export interface RealizedSummary {
   rows: RealizedByTicker[];
   /** Tickers with sales that couldn't be fully matched to purchases. */
   unmatched: string[];
+  /**
+   * Holdings that are gone from the account while the history still shows
+   * shares bought and not sold: almost always a sale the brokerage hasn't
+   * reported yet (they arrive about a day later), rarely shares moved out.
+   * Their gain or loss is missing from the totals until the sale shows up.
+   */
+  unreported: { ticker: string; accountName: string | null; cost: number }[];
+  /** Date of the newest transaction in the history, YYYY-MM-DD, or null. */
+  through: string | null;
 }
 
 export interface RealizedAccountInput {
+  name?: string;
   activities: ActivityView[];
+  /** Today's holdings; without them, unreported sales can't be spotted. */
+  positions?: { ticker: string; units: number | null }[];
 }
 
 const splitFactorFor = (splits: Split[] | undefined) => (date: string) =>
@@ -76,6 +88,30 @@ export function summarizeRealized(
     }
     return r;
   };
+
+  const unreported: RealizedSummary["unreported"] = [];
+  let through: string | null = null;
+  for (const { name, activities, positions } of accounts) {
+    for (const a of activities) {
+      const d = a.date.slice(0, 10);
+      if (!through || d > through) through = d;
+    }
+    if (positions) {
+      const held = new Set(positions.filter((p) => Math.abs(p.units ?? 0) > 1e-6).map((p) => p.ticker));
+      const bought = new Set(
+        activities
+          .filter((a) => (a.type === "BUY" || a.type === "REI") && a.ticker && !a.isOption && !isCash(a.ticker))
+          .map((a) => a.ticker as string),
+      );
+      for (const ticker of bought) {
+        if (held.has(ticker)) continue;
+        const left = fifoLots(activities, ticker).lots;
+        const units = left.reduce((s, l) => s + l.units, 0);
+        const cost = left.reduce((s, l) => s + l.cost, 0);
+        if (units > 1e-4 && cost >= 1) unreported.push({ ticker, accountName: name ?? null, cost });
+      }
+    }
+  }
 
   for (const { activities } of accounts) {
     const sold = new Set<string>();
@@ -128,5 +164,7 @@ export function summarizeRealized(
     dividendsThisYear: sum("dividendsThisYear"),
     rows: list,
     unmatched: list.filter((r) => r.unmatched).map((r) => (r.kind === "option" ? `${r.ticker} options` : r.ticker)),
+    unreported: unreported.sort((a, b) => b.cost - a.cost),
+    through,
   };
 }

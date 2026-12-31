@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/LocalTime";
 import type { Overview } from "@/lib/snaptrade/aggregate";
 
 export function AccountHealth({ o }: { o: Overview }) {
@@ -7,12 +8,8 @@ export function AccountHealth({ o }: { o: Overview }) {
       name: a.name,
       detail: `${a.institution} · ${a.maskedNumber}`,
       ok: a.initialSyncCompleted !== false,
-      status:
-        a.initialSyncCompleted === false
-          ? "Initial sync in progress"
-          : a.holdingsSyncedAt
-            ? `Synced ${new Date(a.holdingsSyncedAt).toLocaleString()}`
-            : "Connected",
+      status: a.initialSyncCompleted === false ? "Initial sync in progress" : a.holdingsSyncedAt ? null : "Connected",
+      syncedAt: a.initialSyncCompleted === false ? null : a.holdingsSyncedAt,
     })),
     ...o.failures.map((f) => ({
       key: f.accountId,
@@ -20,6 +17,7 @@ export function AccountHealth({ o }: { o: Overview }) {
       detail: "",
       ok: false,
       status: f.message,
+      syncedAt: null,
     })),
   ];
 
@@ -37,7 +35,13 @@ export function AccountHealth({ o }: { o: Overview }) {
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${r.ok ? "bg-emerald-500" : "bg-amber-500"}`} />
-            {r.status}
+            {r.syncedAt ? (
+              <>
+                Synced <LocalTime iso={r.syncedAt} />
+              </>
+            ) : (
+              r.status
+            )}
           </span>
         </li>
       ))}

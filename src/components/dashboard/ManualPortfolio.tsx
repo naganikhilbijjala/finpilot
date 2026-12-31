@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/LocalTime";
 import Link from "next/link";
 import { HoldingsTable } from "@/components/portfolio/HoldingsTable";
 import { PortfolioPieChart } from "@/components/portfolio/PortfolioPieChart";
@@ -76,7 +77,7 @@ export async function ManualPortfolio({
       </Card>
       <Card
         title="Holdings"
-        subtitle={`Last updated ${new Date(analytics.lastUpdated).toLocaleString()}`}
+        subtitle={<>Last updated <LocalTime iso={new Date(analytics.lastUpdated).toISOString()} /></>}
         flush
       >
         <HoldingsTable holdings={analytics.holdings} />

@@ -18,6 +18,8 @@ export function StatCard({
   accent = false,
   href,
   hrefLabel,
+  period,
+  subTone,
 }: {
   label: string;
   value: string;
@@ -30,6 +32,10 @@ export function StatCard({
   href?: string;
   /** Says where the link goes, for screen readers and the hover tooltip. */
   hrefLabel?: string;
+  /** The time span the figure covers, shown as a small tag: "All time", "Right now". */
+  period?: string;
+  /** Colour of the sub line when it differs from the figure's (e.g. a different period). */
+  subTone?: Tone;
 }) {
   const Tag = href ? Link : "div";
   return (
@@ -52,6 +58,15 @@ export function StatCard({
           className={`text-sm font-medium ${accent ? "text-primary-100" : "text-gray-500"}`}
         >
           {label}
+          {period && (
+            <span
+              className={`ml-1.5 inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide ${
+                accent ? "bg-white/15 text-primary-50" : "bg-gray-100 text-gray-500"
+              }`}
+            >
+              {period}
+            </span>
+          )}
         </span>
         {icon && (
           <span
@@ -73,7 +88,7 @@ export function StatCard({
       {sub && (
         <div
           className={`num mt-1 text-sm ${
-            accent ? "text-primary-100" : TONE_TEXT[tone]
+            accent ? "text-primary-100" : TONE_TEXT[subTone ?? tone]
           }`}
         >
           {sub}

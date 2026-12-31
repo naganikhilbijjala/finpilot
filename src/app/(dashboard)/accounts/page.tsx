@@ -4,6 +4,7 @@ import { AccountCard } from "@/components/accounts/AccountCard";
 import { Card } from "@/components/ui/Card";
 import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
+import { SyncedNote } from "@/components/overview/SyncedNote";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { checkBrokerage } from "@/lib/snaptrade/access";
 import { describeError } from "@/lib/snaptrade/errors";
@@ -53,9 +54,14 @@ export default async function AccountsPage() {
       <PageHeader
         title="Brokerage accounts"
         description={
-          snapshot
-            ? `Retrieved ${new Date(snapshot.fetchedAt).toLocaleString()}. Prices may be delayed depending on the brokerage.`
-            : "Positions in each connected account."
+          snapshot ? (
+            <SyncedNote
+              fetchedAt={snapshot.fetchedAt}
+              syncedAt={snapshot.accounts.map((s) => s.account.holdingsSyncedAt)}
+            />
+          ) : (
+            "Positions in each connected account."
+          )
         }
         actions={
           <Link
@@ -79,9 +85,7 @@ export default async function AccountsPage() {
 
           {snapshot.accounts.length === 0 && snapshot.failures.length === 0 ? (
             <Card>
-              <p className="text-sm text-gray-600">
-                No brokerage accounts found on your SnapTrade account.
-              </p>
+              <p className="text-sm text-gray-600">No brokerage accounts found on your SnapTrade account.</p>
             </Card>
           ) : (
             grouped.map(([key, { title, items }]) => (
@@ -92,7 +96,7 @@ export default async function AccountsPage() {
                     <span className="num text-sm text-gray-500">
                       {formatMoney(
                         items.reduce((sum, s) => sum + (s.account.totalValue ?? 0), 0),
-                        items[0]?.account.currency
+                        items[0]?.account.currency,
                       )}
                     </span>
                   </div>

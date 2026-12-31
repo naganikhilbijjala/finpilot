@@ -14,6 +14,7 @@ import { StatCards } from "@/components/overview/StatCards";
 import { Card } from "@/components/ui/Card";
 import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
 import { Notice } from "@/components/ui/Notice";
+import { SyncedNote } from "@/components/overview/SyncedNote";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { buildOverview, type Overview } from "@/lib/snaptrade/aggregate";
 import { describeError } from "@/lib/snaptrade/errors";
@@ -50,9 +51,11 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         title="Overview"
         actions={scope && <ViewSwitcher views={scope.views} active={scope.view.key} />}
         description={
-          overview
-            ? `Retrieved ${new Date(overview.fetchedAt).toLocaleString()}. Prices may be delayed depending on the brokerage.`
-            : "Everything you own across your brokerage accounts."
+          overview ? (
+            <SyncedNote fetchedAt={overview.fetchedAt} syncedAt={overview.accounts.map((a) => a.holdingsSyncedAt)} />
+          ) : (
+            "Everything you own across your brokerage accounts."
+          )
         }
       />
 

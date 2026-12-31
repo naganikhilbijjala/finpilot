@@ -101,4 +101,33 @@ describe("summarizeRealized", () => {
       ["NVDA", "option", -300],
     ]);
   });
+
+  it("spots holdings sold but not reported yet, and dates the history", () => {
+    const s = summarizeRealized(
+      [
+        {
+          name: "Robinhood",
+          activities: [
+            act("2025-01-02", "BUY", "GONE", 10, -1000), // no longer held, no sale recorded
+            act("2025-01-02", "BUY", "HELD", 5, -500),
+            act("2025-02-01", "BUY", "SOLD", 2, -200),
+            act("2025-12-30", "SELL", "SOLD", 2, 150), // sold and reported
+            act("2025-12-30", "BUY", "SWVXX", 100, -100),
+          ],
+          positions: [{ ticker: "HELD", units: 5 }],
+        },
+      ],
+      new Map(),
+      "2025",
+      (t) => t === "SWVXX",
+    );
+    expect(s.unreported).toEqual([{ ticker: "GONE", accountName: "Robinhood", cost: 1000 }]);
+    expect(s.through).toBe("2025-12-30");
+    expect(s.realized).toBe(-50);
+  });
+
+  it("can't spot unreported sales without today's holdings", () => {
+    const s = summarizeRealized([{ activities: [act("2025-01-02", "BUY", "GONE", 10, -1000)] }], new Map(), "2025");
+    expect(s.unreported).toEqual([]);
+  });
 });

@@ -46,6 +46,7 @@ export function StatCards({
       />
       <StatCard
         label="Unrealized gain"
+        period="Right now"
         icon={<SparkIcon className="h-4 w-4" />}
         value={formatMoney(o.unrealizedPnl, o.currency)}
         sub={`${formatPercent(o.unrealizedPct)} on cost${
