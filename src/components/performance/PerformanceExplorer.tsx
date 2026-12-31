@@ -20,8 +20,10 @@ import {
   chartSeries,
   PERIODS,
   periodStats,
+  yearlyStats,
   type ChartPoint,
   type PeriodKey,
+  type PeriodStats,
 } from "@/lib/returns/perf";
 import { formatMoney, formatPercent } from "@/lib/utils/format";
 import type { PerformanceData } from "@/lib/returns/loadPerformance";
@@ -111,6 +113,53 @@ function PerfTooltip({
   );
 }
 
+const cardNote = "Gain is money earned after removing deposits and withdrawals.";
+
+function StatsHead({ first, account, bench }: { first: string; account: string; bench: string }) {
+  return (
+    <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+      <tr>
+        <th className="py-2 pr-3">{first}</th>
+        <th className="px-3 py-2 text-right">Gain</th>
+        <th className="px-3 py-2 text-right">{account}</th>
+        <th className="px-3 py-2 text-right">{bench}</th>
+        <th className="py-2 pl-3 text-right">vs benchmark</th>
+      </tr>
+    </thead>
+  );
+}
+
+/** Gain, return, benchmark return and the difference, for one table row. */
+function StatsCells({ stats }: { stats: PeriodStats }) {
+  return (
+    <>
+      <td className={`num px-3 py-3 text-right ${signClass(stats.gain)}`}>
+        {formatMoney(stats.gain, "USD")}
+      </td>
+      <td className={`num px-3 py-3 text-right font-medium ${signClass(stats.twr)}`}>
+        {formatPercent(stats.twr * 100)}
+      </td>
+      <td className={`num px-3 py-3 text-right ${signClass(stats.bench)}`}>
+        {formatPercent(stats.bench * 100)}
+      </td>
+      <td className="py-3 pl-3 text-right">
+        <span
+          className={`num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+            stats.diff >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+          }`}
+        >
+          {stats.diff >= 0 ? (
+            <ArrowUpIcon className="h-3 w-3" strokeWidth={2.5} />
+          ) : (
+            <ArrowDownIcon className="h-3 w-3" strokeWidth={2.5} />
+          )}
+          {pts(stats.diff)}
+        </span>
+      </td>
+    </>
+  );
+}
+
 export function PerformanceExplorer({
   data,
   compact = false,
@@ -139,6 +188,12 @@ export function PerformanceExplorer({
         : [],
     [data.dates, account, bench]
   );
+
+  const years = useMemo(
+    () => (account && bench ? yearlyStats(data.dates, account, bench.b) : []),
+    [data.dates, account, bench]
+  );
+  const lastYear = data.dates[data.dates.length - 1]?.slice(0, 4);
 
   if (!account || !bench) {
     return (
@@ -298,7 +353,7 @@ export function PerformanceExplorer({
                 strokeWidth={2}
                 strokeDasharray="5 4"
                 dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff", fill: CHART.benchmark }}
+                activeDot={{ r: 4, strokeWidth: 2, stroke: CHART.surface, fill: CHART.benchmark }}
                 animationDuration={600}
               />
               <Line
@@ -307,7 +362,7 @@ export function PerformanceExplorer({
                 stroke={CHART.primary}
                 strokeWidth={2.5}
                 dot={false}
-                activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff", fill: CHART.primary }}
+                activeDot={{ r: 5, strokeWidth: 2, stroke: CHART.surface, fill: CHART.primary }}
                 animationDuration={600}
               />
             </ComposedChart>
@@ -339,23 +394,43 @@ export function PerformanceExplorer({
         )}
       </Card>
 
+      {!compact && years.length > 0 && (
+        <Card title="By year" subtitle={`${account.name} vs ${bench.label}, each calendar year. ${cardNote}`} flush>
+          <div className="overflow-x-auto px-5 pb-5 text-sm sm:px-6">
+            <table className="min-w-full">
+              <StatsHead first="Year" account={account.name} bench={bench.label} />
+              <tbody>
+                {years.map(({ year, partial, stats }) => (
+                  <tr key={year} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
+                    <td className="py-3 pr-3 font-medium">
+                      {year}
+                      <span className="ml-2 text-xs font-normal text-gray-400">
+                        {[
+                          partial && stats.startDate && `from ${formatChartDate(stats.startDate)}`,
+                          year === lastYear && "so far",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
+                    </td>
+                    <StatsCells stats={stats} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       {!compact && (
         <Card
           title="Period returns"
-          subtitle={`${account.name} vs ${bench.label}. Gain is money earned after removing deposits and withdrawals.`}
+          subtitle={`${account.name} vs ${bench.label}, looking back from today. ${cardNote}`}
           flush
         >
           <div className="overflow-x-auto px-5 pb-5 text-sm sm:px-6">
             <table className="min-w-full">
-              <thead className="text-left text-xs font-medium uppercase tracking-wider text-gray-500">
-                <tr>
-                  <th className="py-2 pr-3">Period</th>
-                  <th className="px-3 py-2 text-right">Gain</th>
-                  <th className="px-3 py-2 text-right">{account.name}</th>
-                  <th className="px-3 py-2 text-right">{bench.label}</th>
-                  <th className="py-2 pl-3 text-right">vs benchmark</th>
-                </tr>
-              </thead>
+              <StatsHead first="Period" account={account.name} bench={bench.label} />
               <tbody>
                 {rows.map(({ key, label, stats }) => (
                   <tr key={key} className="border-t border-gray-100 transition-colors hover:bg-gray-50/70">
@@ -366,31 +441,7 @@ export function PerformanceExplorer({
                       )}
                     </td>
                     {stats.available ? (
-                      <>
-                        <td className={`num px-3 py-3 text-right ${signClass(stats.gain)}`}>
-                          {formatMoney(stats.gain, "USD")}
-                        </td>
-                        <td className={`num px-3 py-3 text-right font-medium ${signClass(stats.twr)}`}>
-                          {formatPercent(stats.twr * 100)}
-                        </td>
-                        <td className={`num px-3 py-3 text-right ${signClass(stats.bench)}`}>
-                          {formatPercent(stats.bench * 100)}
-                        </td>
-                        <td className="py-3 pl-3 text-right">
-                          <span
-                            className={`num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
-                              stats.diff >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
-                            }`}
-                          >
-                            {stats.diff >= 0 ? (
-                              <ArrowUpIcon className="h-3 w-3" strokeWidth={2.5} />
-                            ) : (
-                              <ArrowDownIcon className="h-3 w-3" strokeWidth={2.5} />
-                            )}
-                            {pts(stats.diff)}
-                          </span>
-                        </td>
-                      </>
+                      <StatsCells stats={stats} />
                     ) : (
                       <td
                         colSpan={4}

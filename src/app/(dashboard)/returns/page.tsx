@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { LocalTime } from "@/components/ui/LocalTime";
 import { ViewSwitcher } from "@/components/groups/ViewSwitcher";
 import { resolvePageView, type ResolvedView } from "@/lib/groups/views";
 import { AccountReturns } from "@/components/returns/AccountReturns";
@@ -53,7 +54,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             <span className="font-medium text-gray-700">Annualized</span> is XIRR, a money-weighted
             rate that accounts for when you added and removed money. It equals CAGR when there is a
             single purchase.
-            {result && <> Calculated {new Date(result.asOf).toLocaleString()}.</>}
+            {result && <> Calculated <LocalTime iso={result.asOf} />.</>}
           </>
         }
       />

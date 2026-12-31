@@ -31,7 +31,7 @@ export function CloneChart({ series, name }: { series: ClonePoint[]; name: strin
           <Tooltip
             labelFormatter={(d) => formatChartDate(String(d), true)}
             formatter={(v: number) => `$${v.toFixed(0)}`}
-            contentStyle={{ borderRadius: 12, borderColor: "#e2e8f0", fontSize: 13 }}
+            contentStyle={{ borderRadius: 12, fontSize: 13 }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Line type="monotone" dataKey="clone" name={`Copying ${name}`} stroke={CHART.primary} strokeWidth={2} dot={false} />

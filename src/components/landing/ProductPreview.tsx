@@ -46,17 +46,17 @@ export function ProductPreview() {
             <svg viewBox="0 0 440 170" className="h-36 w-full" role="img" aria-label="Sample chart of a portfolio outperforming a benchmark">
               <defs>
                 <linearGradient id="lp-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#4f46e5" stopOpacity="0.25" />
-                  <stop offset="1" stopColor="#4f46e5" stopOpacity="0" />
+                  <stop offset="0" stopColor="var(--chart-primary)" stopOpacity="0.25" />
+                  <stop offset="1" stopColor="var(--chart-primary)" stopOpacity="0" />
                 </linearGradient>
               </defs>
               {[30, 80, 130].map((y) => (
-                <line key={y} x1="0" x2="440" y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="3 4" />
+                <line key={y} x1="0" x2="440" y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="3 4" />
               ))}
               <path d={`${ACCOUNT} L440,170 L0,170 Z`} fill="url(#lp-fill)" />
               <path d={BENCH} fill="none" stroke="#f59e0b" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" />
-              <path d={ACCOUNT} fill="none" stroke="#4f46e5" strokeWidth="2.5" strokeLinecap="round" />
-              <circle cx="440" cy="24" r="4.5" fill="#4f46e5" stroke="#fff" strokeWidth="2" />
+              <path d={ACCOUNT} fill="none" stroke="var(--chart-primary)" strokeWidth="2.5" strokeLinecap="round" />
+              <circle cx="440" cy="24" r="4.5" fill="var(--chart-primary)" stroke="rgb(var(--surface))" strokeWidth="2" />
             </svg>
           </div>
         </div>

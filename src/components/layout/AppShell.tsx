@@ -23,6 +23,7 @@ import { StockSearch } from "@/components/screener/StockSearch";
 import { Logo } from "./Logo";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { MobileNav } from "./MobileNav";
+import { ThemeSwitch } from "@/components/theme/ThemeSwitch";
 import { ViewingBanner } from "@/components/sharing/ViewingBanner";
 import { NavLinks, type NavSection } from "./NavLinks";
 
@@ -96,6 +97,9 @@ function SidebarBody({ email, signOut, nav }: { email: string; signOut: () => Pr
       <div className="flex-1">
         <div className="mb-5 px-1">
           <StockSearch />
+          <div className="mt-3">
+            <ThemeSwitch />
+          </div>
         </div>
         <NavLinks sections={buildSections(nav)} />
       </div>

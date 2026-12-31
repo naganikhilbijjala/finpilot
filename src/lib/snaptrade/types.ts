@@ -13,6 +13,8 @@ export interface AccountView {
   currency: string | null;
   holdingsSyncedAt: string | null;
   initialSyncCompleted: boolean | null;
+  /** True when SnapTrade has lost access to the brokerage, so these amounts no longer update. */
+  disconnected?: boolean;
 }
 
 export interface PositionView {

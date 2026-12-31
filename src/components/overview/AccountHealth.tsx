@@ -7,9 +7,15 @@ export function AccountHealth({ o }: { o: Overview }) {
       key: a.id,
       name: a.name,
       detail: `${a.institution} · ${a.maskedNumber}`,
-      ok: a.initialSyncCompleted !== false,
-      status: a.initialSyncCompleted === false ? "Initial sync in progress" : a.holdingsSyncedAt ? null : "Connected",
-      syncedAt: a.initialSyncCompleted === false ? null : a.holdingsSyncedAt,
+      ok: !a.disconnected && a.initialSyncCompleted !== false,
+      status: a.disconnected
+        ? "Disconnected"
+        : a.initialSyncCompleted === false
+          ? "Initial sync in progress"
+          : a.holdingsSyncedAt
+            ? null
+            : "Connected",
+      syncedAt: a.disconnected || a.initialSyncCompleted === false ? null : a.holdingsSyncedAt,
     })),
     ...o.failures.map((f) => ({
       key: f.accountId,

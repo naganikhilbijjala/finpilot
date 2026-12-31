@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { categoryColor } from "@/components/charts/theme";
+import { CHART, categoryColor } from "@/components/charts/theme";
 import { TickerLink } from "@/components/screener/TickerLink";
 import { Card } from "@/components/ui/Card";
 import { SortableTh, useSort } from "@/components/ui/SortableHeader";
@@ -14,7 +14,7 @@ import { ExposureDonut, type Slice } from "./ExposureDonut";
 
 const TOP_SLICES = 10;
 const PAGE = 25;
-const REST_COLOR = "#cbd5e1";
+const REST_COLOR = CHART.muted;
 
 const money = (v: number, currency: string | null) => formatMoney(v, currency).replace(/\.\d+$/, "");
 const label = (r: ExposureRow) => r.ticker ?? r.name;

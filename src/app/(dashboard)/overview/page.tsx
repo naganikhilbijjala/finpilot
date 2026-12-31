@@ -10,6 +10,7 @@ import { CashBreakdown } from "@/components/overview/CashBreakdown";
 import { CombinedHoldings } from "@/components/overview/CombinedHoldings";
 import { Movers } from "@/components/overview/Movers";
 import { OptionsTable } from "@/components/overview/OptionsTable";
+import { DisconnectedNotice } from "@/components/overview/DisconnectedNotice";
 import { StatCards } from "@/components/overview/StatCards";
 import { Card } from "@/components/ui/Card";
 import { BrokerageNotice } from "@/components/ui/BrokerageNotice";
@@ -63,6 +64,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
       {overview && (
         <>
+          <DisconnectedNotice include={scope?.include} />
           {overview.failures.length > 0 && (
             <Notice tone="warning">
               {overview.failures.length} account

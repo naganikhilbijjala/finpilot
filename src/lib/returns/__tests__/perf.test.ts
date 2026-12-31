@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartSeries, chartStart, periodStats, windowStart, type PerfSeries } from "../perf";
+import { chartSeries, chartStart, periodStats, windowStart, yearlyStats, type PerfSeries } from "../perf";
 
 const dates = [
   "2024-12-30", "2024-12-31", "2025-01-02", "2025-02-03", "2025-03-03",
@@ -86,5 +86,43 @@ describe("chartSeries", () => {
 
   it("returns nothing for an unfunded account", () => {
     expect(chartSeries(dates, series(null, dates.map(() => null)), dates.map(() => 1), "1Y")).toEqual([]);
+  });
+});
+
+describe("yearlyStats", () => {
+  const days = ["2024-06-03", "2024-12-31", "2025-06-02", "2025-12-31", "2026-03-02"];
+  const bench = [100, 110, 100, 121, 133.1];
+  // Doubles in 2024, 1000 deposited in 2025, then falls 10% in 2026.
+  const s: PerfSeries = {
+    v: [100, 200, 1200, 1200, 1080],
+    cf: [100, 100, 1100, 1100, 1100],
+    t: [100, 200, 200, 200, 180],
+    firstIdx: 0,
+  };
+
+  it("splits the history into calendar years, newest first", () => {
+    const years = yearlyStats(days, s, bench);
+    expect(years.map((y) => [y.year, y.partial])).toEqual([["2026", false], ["2025", false], ["2024", true]]);
+    expect(years.map((y) => y.stats.gain)).toEqual([-120, 0, 100]);
+    expect(years.map((y) => y.stats.twr)).toEqual([expect.closeTo(-0.1), 0, 1]);
+    expect(years.map((y) => y.stats.bench)).toEqual([expect.closeTo(0.1), expect.closeTo(0.1), expect.closeTo(0.1)]);
+  });
+
+  it("adds up to the figures since start", () => {
+    const years = yearlyStats(days, s, bench);
+    const all = periodStats(days, s, bench, "ALL");
+    expect(years.reduce((sum, y) => sum + y.stats.gain, 0)).toBeCloseTo(all.gain);
+    expect(years.reduce((g, y) => g * (1 + y.stats.twr), 1) - 1).toBeCloseTo(all.twr);
+  });
+
+  it("measures both from the account's first day in its first year", () => {
+    const late = yearlyStats(days, { ...s, t: [null, null, 200, 200, 180], firstIdx: 2 }, bench);
+    expect(late.map((y) => y.year)).toEqual(["2026", "2025"]);
+    expect(late[1]).toMatchObject({ partial: true, stats: { startDate: "2025-06-02" } });
+    expect(late[1].stats.bench).toBeCloseTo(0.21);
+  });
+
+  it("is empty without history", () => {
+    expect(yearlyStats(days, { ...s, firstIdx: null }, bench)).toEqual([]);
   });
 });

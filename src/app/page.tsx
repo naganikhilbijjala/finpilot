@@ -11,7 +11,7 @@ import {
   ShieldIcon,
   UploadIcon,
 } from "@/components/ui/Icons";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 
 const FEATURES = [
   {
@@ -58,13 +58,8 @@ const secondaryCta =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-6 py-3 text-base font-medium text-gray-800 shadow-sm transition-all hover:border-gray-400 hover:bg-gray-50 active:scale-[0.98]";
 
 export default async function HomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   // Signed-in users go straight to their dashboard.
-  if (user) redirect("/dashboard");
+  if (await getCurrentUser()) redirect("/dashboard");
 
   return (
     <div className="bg-white">
@@ -178,7 +173,7 @@ export default async function HomePage() {
         </section>
 
         <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-gray-900 px-6 py-14 text-center sm:py-16">
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-gradient-to-br from-primary-700 via-primary-800 to-slate-900 px-6 py-14 text-center sm:py-16">
             <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary-400/25 blur-3xl" />
             <h2 className="relative text-balance text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               See your whole portfolio in one place

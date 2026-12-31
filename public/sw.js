@@ -2,7 +2,7 @@
 // keeps the build's static files (hashed, never change) for fast starts, and
 // shows an offline page when there's no connection. Pages and API responses
 // hold private financial data, so they are never cached.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC = `finscope-static-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png"];

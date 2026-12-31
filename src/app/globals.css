@@ -2,9 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Colours come from src/lib/theme/palette.ts. These are for charts, which can't use classes. */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --chart-primary: #4f46e5;
+  --chart-neutral: #475569;
+  --chart-muted: #cbd5e1;
+  --chart-axis: #64748b;
+  --chart-grid: rgb(var(--gray-200));
+}
+.dark {
+  color-scheme: dark;
+  --chart-primary: #818cf8;
+  --chart-neutral: #94a3b8;
+  --chart-muted: #52627a;
+  --chart-axis: #94a3b8;
+}
+
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@layer base {
+  /* Browsers give fields without a background their own gray in dark mode. */
+  .dark :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+    background-color: rgb(var(--surface));
+  }
+}
+
+/* Recharts sets these inline. */
+.recharts-default-tooltip {
+  background-color: rgb(var(--surface)) !important;
+  border-color: rgb(var(--gray-200)) !important;
+}
+.dark .recharts-rectangle.recharts-tooltip-cursor {
+  fill: rgb(var(--gray-200) / 0.6);
 }
 
 html {
@@ -27,14 +61,17 @@ html {
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
+  color: rgb(var(--gray-900));
+  background: rgb(var(--page));
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv11", "ss01";
 }
 
 ::selection {
   background: #c7d2fe;
+}
+.dark ::selection {
+  background: #4338ca;
 }
 
 @layer utilities {

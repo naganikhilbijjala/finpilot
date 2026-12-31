@@ -71,7 +71,7 @@ export function StatCard({
         {icon && (
           <span
             className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-              accent ? "bg-white/15 text-white" : "bg-primary-50 text-primary-600"
+              accent ? "bg-[rgb(255_255_255/0.15)] text-white" : "bg-primary-50 text-primary-600"
             }`}
           >
             {icon}

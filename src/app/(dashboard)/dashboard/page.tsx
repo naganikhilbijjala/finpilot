@@ -6,6 +6,7 @@ import { FilingsPreview } from "@/components/dashboard/FilingsPreview";
 import { GroupCards } from "@/components/dashboard/GroupCards";
 import { ManualPortfolio } from "@/components/dashboard/ManualPortfolio";
 import { PerformancePreview } from "@/components/dashboard/PerformancePreview";
+import { DisconnectedNotice } from "@/components/overview/DisconnectedNotice";
 import { Button } from "@/components/ui/Button";
 import { PlusIcon, UploadIcon } from "@/components/ui/Icons";
 import { Notice } from "@/components/ui/Notice";
@@ -74,7 +75,10 @@ export default async function DashboardPage() {
               </div>
             }
           >
-            <GroupCards />
+            <div className="space-y-4 empty:hidden">
+              <DisconnectedNotice />
+              <GroupCards />
+            </div>
           </Suspense>
 
           <Suspense

@@ -41,6 +41,7 @@ export interface AccountAgg {
   positionCount: number;
   initialSyncCompleted: boolean | null;
   holdingsSyncedAt: string | null;
+  disconnected: boolean;
 }
 
 export interface OptionHolding extends OptionPositionView {
@@ -197,6 +198,7 @@ export function buildOverview(snapshot: SnapshotResult): Overview {
         positionCount,
         initialSyncCompleted: account.initialSyncCompleted,
         holdingsSyncedAt: account.holdingsSyncedAt,
+        disconnected: account.disconnected === true,
       };
     }
   );

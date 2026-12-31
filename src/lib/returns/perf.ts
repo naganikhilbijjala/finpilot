@@ -82,10 +82,18 @@ export function periodStats(
   bench: number[],
   key: PeriodKey
 ): PeriodStats {
-  const start = windowStart(dates, key, s.firstIdx);
+  return statsBetween(dates, s, bench, windowStart(dates, key, s.firstIdx), dates.length - 1);
+}
+
+function statsBetween(
+  dates: string[],
+  s: PerfSeries,
+  bench: number[],
+  start: number | null,
+  end: number
+): PeriodStats {
   const none = { available: false, startDate: null, gain: 0, twr: 0, bench: 0, diff: 0 };
   if (start === null) return none;
-  const end = dates.length - 1;
   const t0 = s.t[start];
   const t1 = s.t[end];
   if (t0 === null || t1 === null || !bench[start] || !bench[end]) return none;
@@ -100,6 +108,32 @@ export function periodStats(
     bench: b,
     diff: twr - b,
   };
+}
+
+export interface YearStats {
+  year: string;
+  /** The account began partway through; both returns cover only the part since then. */
+  partial: boolean;
+  stats: PeriodStats;
+}
+
+/**
+ * One entry per calendar year, newest first. A year runs from the last trading
+ * day of the year before, so the years' gains add up to the gain since start.
+ */
+export function yearlyStats(dates: string[], s: PerfSeries, bench: number[]): YearStats[] {
+  if (s.firstIdx === null) return [];
+  const out: YearStats[] = [];
+  let start = s.firstIdx;
+  for (let i = s.firstIdx; i < dates.length; i++) {
+    const year = dates[i].slice(0, 4);
+    if (dates[i + 1]?.slice(0, 4) === year) continue;
+    // i is the year's last trading day so far.
+    const stats = i > start ? statsBetween(dates, s, bench, start, i) : null;
+    if (stats?.available) out.push({ year, partial: dates[start].slice(0, 4) === year, stats });
+    start = i;
+  }
+  return out.reverse();
 }
 
 export interface ChartPoint {
